@@ -24,10 +24,13 @@ import kotlin.math.abs
 object DhikrAudioPlayer {
 
     private const val TAG = "DhikrAudioPlayer"
-    private const val DEFAULT_MAX_DURATION_MS = 22_000L
+    private const val DEFAULT_MAX_DURATION_MS = 32_000L
 
     private val lock = Any()
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Volatile
+    var onPlaybackStateChanged: ((Boolean) -> Unit)? = null
 
     private var mediaPlayer: MediaPlayer? = null
     private var activeTts: TextToSpeech? = null
@@ -83,6 +86,7 @@ object DhikrAudioPlayer {
             requestAudioFocusLocked(audioManager, attributes)
             currentlyPlayingId = item.id
             activeCompletion = onComplete
+            onPlaybackStateChanged?.invoke(true)
 
             try {
                 val customPath = item.customFilePath
@@ -226,9 +230,13 @@ object DhikrAudioPlayer {
             activeTts = null
 
             abandonAudioFocusLocked()
+            val wasPlaying = currentlyPlayingId != null
             currentlyPlayingId = null
             callback = activeCompletion
             activeCompletion = null
+            if (wasPlaying) {
+                onPlaybackStateChanged?.invoke(false)
+            }
         }
 
         if (callback != null) {

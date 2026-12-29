@@ -97,7 +97,7 @@ class DhikrAlarmReceiver : BroadcastReceiver() {
         private const val TAG = "DhikrAlarmReceiver"
         private const val WAKELOCK_TAG = "DhikrAudio:PlayWakeLock"
         private const val PENDING_RESULT_MAX_MS = 8_200L
-        private const val MAX_PLAYBACK_MS = 20_000L
-        private const val WAKELOCK_TIMEOUT_MS = 22_000L
+        private const val MAX_PLAYBACK_MS = 32_000L
+        private const val WAKELOCK_TIMEOUT_MS = 34_000L
     }
 }

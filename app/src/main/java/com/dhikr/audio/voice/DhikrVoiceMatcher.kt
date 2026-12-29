@@ -9,12 +9,8 @@ data class VoiceDhikrMatch(
 )
 
 /**
- * Pure Kotlin Arabic Dhikr speech matcher.
- * - Normalizes Arabic text (strips Tashkeel/punctuation, unifies Alef/Taa Marbuta/Alef Maqsura).
- * - Handles common Android Arabic ASR variants (e.g. collapsed spaces like "الحمدلله", "استغفرالله").
- * - Matches longest phrases first using non-overlapping spans so longer Adhkar never double-count
- *   shorter sub-phrases, while repeated Adhkar in one breath ("سبحان الله سبحان الله") count accurately.
- * - Automatically matches user-added custom Adhkar/Duas by title & token overlap.
+ * Pure Kotlin Arabic Dhikr speech matcher covering all 30 authentic Sunnah Adhkar
+ * plus any user-added custom audio or written Adhkar/Duas.
  */
 object DhikrVoiceMatcher {
 
@@ -27,10 +23,17 @@ object DhikrVoiceMatcher {
     private val NON_ARABIC_ALNUM_REGEX = Regex("[^\\u0621-\\u064A0-9a-zA-Z\\s]")
     private val MULTI_SPACE_REGEX = Regex("\\s+")
 
-    /**
-     * Built-in phrase aliases covering authentic forms + frequent Arabic SpeechRecognizer outputs.
-     */
     private val builtInAliases: Map<String, List<String>> = mapOf(
+        "sayyid_istighfar" to listOf(
+            "اللهم انت ربي لا اله الا انت خلقتني وانا عبدك",
+            "اللهم انت ربي لا اله الا انت",
+            "ابوء لك بنعمتك علي وابوء بذنبي فاغفر لي"
+        ),
+        "hamm_hazan" to listOf(
+            "اللهم اني اعوذ بك من الهم والحزن والعجز والكسل والبخل والجبن وضلع الدين وغلبه الرجال",
+            "اللهم اني اعوذ بك من الهم والحزن والعجز والكسل",
+            "اعوذ بك من الهم والحزن"
+        ),
         "baqiyat" to listOf(
             "سبحان الله والحمد لله ولا اله الا الله والله اكبر ولا حول ولا قوه الا بالله",
             "سبحان الله والحمد لله ولا اله الا الله والله اكبر",
@@ -65,14 +68,53 @@ object DhikrVoiceMatcher {
             "ياحي ياقيوم برحمتك استغيث",
             "برحمتك استغيث اصلح لي شاني كله"
         ),
+        "rahmataka_arju" to listOf(
+            "اللهم رحمتك ارجو فلا تكلني الي نفسي طرفه عين واصلح لي شاني كله لا اله الا انت",
+            "اللهم رحمتك ارجو فلا تكلني الي نفسي طرفه عين",
+            "اللهم رحمتك ارجو"
+        ),
         "bismillah_la_yadur" to listOf(
             "بسم الله الذي لا يضر مع اسمه شيء في الارض ولا في السماء وهو السميع العليم",
             "بسم الله الذي لا يضر مع اسمه شيء في الارض ولا في السماء",
             "بسم الله الذي لا يضر مع اسمه شيء"
         ),
+        "tawakkaltu" to listOf(
+            "بسم الله توكلت علي الله ولا حول ولا قوه الا بالله",
+            "بسم الله توكلت علي الله"
+        ),
+        "la_sahl" to listOf(
+            "اللهم لا سهل الا ما جعلته سهلا وانت تجعل الحزن اذا شئت سهلا",
+            "اللهم لا سهل الا ما جعلته سهلا"
+        ),
+        "ikfini_halalik" to listOf(
+            "اللهم اكفني بحلالك عن حرامك واغنني بفضلك عمن سواك",
+            "اللهم اكفني بحلالك عن حرامك"
+        ),
+        "ilm_nafi" to listOf(
+            "اللهم اني اسالك علما نافعا ورزقا طيبا وعملا متقبلا",
+            "اللهم اني اسالك علما نافعا ورزقا طيبا",
+            "اسالك علما نافعا ورزقا طيبا"
+        ),
+        "ighfirli_warhamni" to listOf(
+            "اللهم اغفر لي وارحمني واهدني وعافني وارزقني",
+            "اللهم اغفر لي وارحمني واهدني وارزقني",
+            "اغفر لي وارحمني واهدني وعافني وارزقني"
+        ),
+        "rabbana_hamd" to listOf(
+            "ربنا ولك الحمد حمدا كثيرا طيبا مباركا فيه",
+            "ربنا ولك الحمد حمدا كثيرا طيبا",
+            "حمدا كثيرا طيبا مباركا فيه"
+        ),
+        "la_ilaha_illa_anta" to listOf(
+            "لا اله الا انت سبحانك اني كنت من الظالمين",
+            "لا اله الا انت سبحانك"
+        ),
         "hasbi_allah" to listOf(
             "حسبي الله لا اله الا هو عليه توكلت وهو رب العرش العظيم",
-            "حسبي الله لا اله الا هو عليه توكلت",
+            "حسبي الله لا اله الا هو عليه توكلت"
+        ),
+        "hasbunallah" to listOf(
+            "حسبنا الله ونعم الوكيل",
             "حسبي الله ونعم الوكيل"
         ),
         "raditu" to listOf(
@@ -84,6 +126,10 @@ object DhikrVoiceMatcher {
             "اعوذ بكلمات الله التامات من شر ما خلق",
             "اعوذ بكلمات الله التامه من شر ما خلق",
             "بكلمات الله التامات من شر ما خلق"
+        ),
+        "qini_adhabak" to listOf(
+            "اللهم قني عذابك يوم تبعث عبادك",
+            "قني عذابك يوم تبعث عبادك"
         ),
         "salawat" to listOf(
             "اللهم صل وسلم علي نبينا محمد",
@@ -164,11 +210,6 @@ object DhikrVoiceMatcher {
         return MULTI_SPACE_REGEX.replace(cleaned, " ").trim()
     }
 
-    /**
-     * Evaluates a list of ASR hypotheses (best first) against all [availableItems]
-     * (both built-in Sheikh Adhkar and user-added custom Adhkar/Duas).
-     * Picks the hypothesis yielding the strongest coverage and returns ordered matches with counts.
-     */
     fun matchHypotheses(
         hypotheses: List<String>,
         availableItems: List<DhikrItem>
@@ -220,7 +261,6 @@ object DhikrVoiceMatcher {
             }
         }
 
-        // Longest normalized phrases first so specific/longer Adhkar win over shorter sub-phrases
         list.sortByDescending { it.normalizedPhrase.length }
         return list
     }
@@ -263,7 +303,6 @@ object DhikrVoiceMatcher {
             }
         }
 
-        // Fuzzy token-overlap fallback for custom user Adhkar/Duas if exact phrase wasn't matched
         if (counts.isEmpty()) {
             val spokenTokens = normalized.split(' ').filter { it.length >= 2 }.toSet()
             if (spokenTokens.size >= 2) {

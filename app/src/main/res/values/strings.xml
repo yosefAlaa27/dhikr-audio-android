@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ذِكر صوتي</string>
-    <string name="app_subtitle">أذكار بصوت الشيخ حمد الدريهم + سبحة عائمة</string>
+    <string name="app_subtitle">30 ذكراً بصوت الشيخ حمد الدريهم + عداد صوتي عائم</string>
 
     <string name="master_toggle_title">تفعيل الذكر الصوتي</string>
     <string name="status_disabled">التذكير الصوتي متوقف حالياً</string>
@@ -49,21 +49,27 @@
     <string name="mode_random">عشوائي</string>
 
     <!-- Voice Recognition Card -->
-    <string name="section_voice_title">التعرف على صوت الذكر</string>
-    <string name="voice_desc">تحدث بأي ذكر من الأذكار أو الأدعية المضافة وسيتعرف عليه التطبيق ويعدّه تلقائياً</string>
+    <string name="section_voice_title">التعرف على صوت الذكر (في الخلفية)</string>
+    <string name="voice_desc">تحدث بأي ذكر حتى خارج التطبيق وسيتعرف عليه ويزيد العداد العائم تلقائياً</string>
     <string name="btn_voice_start">بدء الاستماع للأذكار</string>
     <string name="btn_voice_stop">إيقاف الاستماع</string>
-    <string name="voice_status_idle">اضغط "بدء الاستماع" وقل أي ذكر مثل: أستغفر الله، سبحان الله، الله أكبر…</string>
-    <string name="voice_status_listening">جاري الاستماع الآن… تفضل بذكر الله</string>
+    <string name="voice_status_idle">اضغط "بدء الاستماع" واطلع من التطبيق بحريتك — أي ذكر تقوله سيُحسب فوراً في العداد العائم</string>
+    <string name="voice_status_listening">الاستماع يعمل الآن حتى خارج التطبيق… تفضل بذكر الله</string>
     <string name="voice_heard_prefix">المسموع: %1$s</string>
     <string name="voice_matched_prefix">تم التعرف على: %1$s (+%2$d)</string>
     <string name="voice_total_badge">%1$d ذكر</string>
-    <string name="voice_sync_floating_title">ربط بالعداد العائم (9999)</string>
-    <string name="voice_sync_floating_desc">زيادة العداد العائم تلقائياً عند نطق أي ذكر</string>
+    <string name="voice_sync_floating_title">ربط وتشغيل العداد العائم (9999)</string>
+    <string name="voice_sync_floating_desc">إظهار العداد العائم وزيادته تلقائياً حتى خارج التطبيق</string>
     <string name="voice_reset_btn">تصفير</string>
     <string name="voice_reset_toast">تم تصفير عداد التعرف الصوتي</string>
     <string name="voice_item_spoken_suffix"> • نُطق %1$d</string>
     <string name="toast_voice_mic_required">يرجى السماح بإذن الميكروفون لتفعيل التعرف على صوت الذكر</string>
+    <string name="toast_voice_bg_started">بدأ الاستماع في الخلفية — يمكنك الخروج من التطبيق والذكر بحريتك</string>
+    <string name="toast_voice_enable_overlay_hint">بدأ الاستماع في الخلفية • فعّل "السبحة العائمة" ليظهر العداد فوق التطبيقات</string>
+    <string name="voice_channel_name">التعرف الصوتي على الأذكار في الخلفية</string>
+    <string name="voice_notif_title">الاستماع للأذكار يعمل في الخلفية</string>
+    <string name="voice_notif_desc">الإجمالي: %1$d • أي ذكر تنطقه يزيد العداد العائم تلقائياً</string>
+    <string name="voice_bg_start_failed">تعذر تشغيل الاستماع في الخلفية، يرجى التحقق من إذن الميكروفون</string>
 
     <!-- Floating Transparent Mini Tasbih Counter -->
     <string name="section_floating_title">السبحة العائمة الشفافة</string>
@@ -122,5 +128,5 @@
     <string name="notification_channel_name">تنبيهات الذكر المرئية</string>
     <string name="notification_channel_desc">إشعار صامت يعرض نص الذكر عند تفعيل خيار الإشعارات</string>
     <string name="toast_notification_permission_denied">يرجى السماح بالإشعارات من إعدادات الجهاز لإظهار الإشعار</string>
-    <string name="footer_offline_note">18 صوتاً بشرياً مدمجاً بصوت الشيخ حمد الدريهم + دعم إضافة أصواتك الخاصة بدون إنترنت</string>
+    <string name="footer_offline_note">30 صوتاً بشرياً حقيقياً من حصن المسلم بصوت الشيخ حمد الدريهم + عداد صوتي عائم يعمل خارج التطبيق</string>
 </resources>

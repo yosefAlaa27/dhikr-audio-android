@@ -16,7 +16,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
-import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,8 +41,7 @@ import com.dhikr.audio.notification.DhikrNotifier
 import com.dhikr.audio.overlay.FloatingTasbihMath
 import com.dhikr.audio.overlay.FloatingTasbihService
 import com.dhikr.audio.scheduler.DhikrScheduler
-import com.dhikr.audio.voice.DhikrVoiceMatcher
-import com.dhikr.audio.voice.VoiceDhikrRecognizer
+import com.dhikr.audio.voice.VoiceDhikrService
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
 import java.text.SimpleDateFormat
@@ -60,11 +58,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var prefs: DhikrPrefs
     private lateinit var customStore: CustomDhikrStore
     private lateinit var adapter: DhikrListAdapter
-    private lateinit var voiceRecognizer: VoiceDhikrRecognizer
 
     private var suppressListeners = false
     private var awaitingOverlayPermission = false
     private var pendingMicAction = PendingMicAction.NONE
+    private var lastShownVoiceError = ""
 
     private val presetIntervals = mapOf(
         R.id.chip1m to 1,
@@ -136,6 +134,7 @@ class MainActivity : AppCompatActivity() {
             when (intent?.action) {
                 DhikrScheduler.ACTION_SCHEDULE_UPDATED -> updateScheduleStatusUi()
                 FloatingTasbihService.ACTION_FLOATING_STATE_CHANGED -> updateFloatingUi()
+                VoiceDhikrService.ACTION_VOICE_STATE_CHANGED -> syncVoiceUiFromService()
             }
         }
     }
@@ -149,7 +148,6 @@ class MainActivity : AppCompatActivity() {
         customStore = CustomDhikrStore(this)
 
         applyEdgeToEdgeInsets()
-        setupVoiceRecognizer()
         setupAdhkarList()
         bindUiFromPrefs()
         setupListeners()
@@ -160,6 +158,7 @@ class MainActivity : AppCompatActivity() {
         val filter = IntentFilter().apply {
             addAction(DhikrScheduler.ACTION_SCHEDULE_UPDATED)
             addAction(FloatingTasbihService.ACTION_FLOATING_STATE_CHANGED)
+            addAction(VoiceDhikrService.ACTION_VOICE_STATE_CHANGED)
         }
         ContextCompat.registerReceiver(
             this,
@@ -189,16 +188,9 @@ class MainActivity : AppCompatActivity() {
 
         updateScheduleStatusUi()
         updateFloatingUi()
-        updateVoiceSummaryUi()
+        syncVoiceUiFromService()
         updateReliabilityCard()
         adapter.setPlayingId(DhikrAudioPlayer.currentlyPlayingId)
-    }
-
-    override fun onPause() {
-        super.onPause()
-        if (voiceRecognizer.isListening) {
-            voiceRecognizer.stop()
-        }
     }
 
     override fun onStop() {
@@ -207,11 +199,6 @@ class MainActivity : AppCompatActivity() {
             unregisterReceiver(liveStateReceiver)
         } catch (_: IllegalArgumentException) {
         }
-    }
-
-    override fun onDestroy() {
-        voiceRecognizer.stop()
-        super.onDestroy()
     }
 
     private fun applyEdgeToEdgeInsets() {
@@ -230,75 +217,48 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupVoiceRecognizer() {
-        voiceRecognizer = VoiceDhikrRecognizer(
-            context = this,
-            onListeningChanged = { listening ->
-                if (listening) {
-                    binding.btnVoiceListenToggle.setText(R.string.btn_voice_stop)
-                    binding.btnVoiceListenToggle.setIconResource(R.drawable.ic_stop)
-                    binding.btnVoiceListenToggle.setBackgroundColor(
-                        ContextCompat.getColor(this, R.color.danger_icon)
-                    )
-                    binding.tvVoiceLiveStatus.setText(R.string.voice_status_listening)
-                } else {
-                    binding.btnVoiceListenToggle.setText(R.string.btn_voice_start)
-                    binding.btnVoiceListenToggle.setIconResource(R.drawable.ic_mic)
-                    binding.btnVoiceListenToggle.setBackgroundColor(
-                        ContextCompat.getColor(this, R.color.brand_primary)
-                    )
-                    binding.tvVoiceLiveStatus.setText(R.string.voice_status_idle)
-                }
-            },
-            onPartialTranscript = { partial ->
-                binding.tvVoiceLiveStatus.text = getString(R.string.voice_heard_prefix, partial)
-            },
-            onFinalHypotheses = { hypotheses ->
-                val topHeard = hypotheses.firstOrNull().orEmpty()
-                if (topHeard.isNotBlank()) {
-                    binding.tvVoiceLiveStatus.text = getString(R.string.voice_heard_prefix, topHeard)
-                }
-                val matches = DhikrVoiceMatcher.matchHypotheses(
-                    hypotheses = hypotheses,
-                    availableItems = prefs.getAllAvailableItems()
-                )
-                if (matches.isNotEmpty()) {
-                    var totalAdded = 0
-                    for (match in matches) {
-                        prefs.incrementVoiceCount(match.dhikrId, match.count)
-                        totalAdded += match.count
-                    }
-
-                    val primary = matches.first()
-                    val displayTitle = if (matches.size == 1) {
-                        primary.title
-                    } else {
-                        matches.joinToString(" • ") { it.title }
-                    }
-                    binding.tvVoiceLastMatched.visibility = View.VISIBLE
-                    binding.tvVoiceLastMatched.text =
-                        getString(R.string.voice_matched_prefix, displayTitle, totalAdded)
-                    binding.root.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-
-                    if (prefs.voiceSyncFloatingCounter) {
-                        var current = prefs.floatingCount
-                        repeat(totalAdded) {
-                            current = FloatingTasbihMath.increment(current)
-                        }
-                        prefs.floatingCount = current
-                        updateFloatingUi()
-                        FloatingTasbihService.updateIfRunning(this)
-                    }
-
-                    val counts = prefs.getVoiceCountsMap()
-                    adapter.updateVoiceCounts(counts)
-                    updateVoiceSummaryUi()
-                }
-            },
-            onErrorMessage = { message ->
-                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    private fun syncVoiceUiFromService() {
+        val listening = VoiceDhikrService.isRunning
+        if (listening) {
+            binding.btnVoiceListenToggle.setText(R.string.btn_voice_stop)
+            binding.btnVoiceListenToggle.setIconResource(R.drawable.ic_stop)
+            binding.btnVoiceListenToggle.setBackgroundColor(
+                ContextCompat.getColor(this, R.color.danger_icon)
+            )
+            val heard = VoiceDhikrService.lastHeardText
+            binding.tvVoiceLiveStatus.text = if (heard.isNotBlank()) {
+                getString(R.string.voice_heard_prefix, heard)
+            } else {
+                getString(R.string.voice_status_listening)
             }
-        )
+        } else {
+            binding.btnVoiceListenToggle.setText(R.string.btn_voice_start)
+            binding.btnVoiceListenToggle.setIconResource(R.drawable.ic_mic)
+            binding.btnVoiceListenToggle.setBackgroundColor(
+                ContextCompat.getColor(this, R.color.brand_primary)
+            )
+            binding.tvVoiceLiveStatus.setText(R.string.voice_status_idle)
+        }
+
+        val matched = VoiceDhikrService.lastMatchedSummary
+        if (matched.isNotBlank()) {
+            binding.tvVoiceLastMatched.visibility = View.VISIBLE
+            binding.tvVoiceLastMatched.text = matched
+        } else {
+            binding.tvVoiceLastMatched.visibility = View.GONE
+        }
+
+        val err = VoiceDhikrService.lastErrorMessage
+        if (err.isNotBlank() && err != lastShownVoiceError) {
+            lastShownVoiceError = err
+            Toast.makeText(this, err, Toast.LENGTH_LONG).show()
+        } else if (err.isBlank()) {
+            lastShownVoiceError = ""
+        }
+
+        adapter.updateVoiceCounts(prefs.getVoiceCountsMap())
+        updateVoiceSummaryUi()
+        updateFloatingUi()
     }
 
     private fun setupAdhkarList() {
@@ -369,9 +329,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnTestNow.setOnClickListener {
-            if (voiceRecognizer.isListening) {
-                voiceRecognizer.stop()
-            }
             val item = prefs.pickAndAdvanceNextItem()
             if (prefs.showNotification) {
                 DhikrNotifier.showDhikrNotification(this, item)
@@ -511,14 +468,12 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.floating_count_reset_toast, Toast.LENGTH_SHORT).show()
         }
 
-        // --- Voice Dhikr Recognition listeners ---
+        // --- Voice Dhikr Recognition listeners (runs in background ForegroundService) ---
         binding.btnVoiceListenToggle.setOnClickListener {
-            if (voiceRecognizer.isListening) {
-                voiceRecognizer.stop()
+            if (VoiceDhikrService.isRunning) {
+                VoiceDhikrService.stop(this)
             } else {
-                if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-                    PackageManager.PERMISSION_GRANTED
-                ) {
+                if (VoiceDhikrService.hasMicPermission(this)) {
                     startVoiceRecognition()
                 } else {
                     pendingMicAction = PendingMicAction.VOICE_RECOGNIZE
@@ -530,10 +485,16 @@ class MainActivity : AppCompatActivity() {
         binding.switchVoiceSyncFloating.setOnCheckedChangeListener { _, isChecked ->
             if (suppressListeners) return@setOnCheckedChangeListener
             prefs.voiceSyncFloatingCounter = isChecked
+            if (isChecked && VoiceDhikrService.isRunning && FloatingTasbihService.canDrawOverlays(this)) {
+                prefs.floatingEnabled = true
+                FloatingTasbihService.show(this)
+                updateFloatingUi()
+            }
         }
 
         binding.btnResetVoiceCounts.setOnClickListener {
             prefs.resetVoiceCounts()
+            VoiceDhikrService.clearLiveMessages()
             binding.tvVoiceLastMatched.visibility = View.GONE
             adapter.updateVoiceCounts(emptyMap())
             updateVoiceSummaryUi()
@@ -549,9 +510,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnImportAudio.setOnClickListener {
-            if (voiceRecognizer.isListening) {
-                voiceRecognizer.stop()
-            }
             try {
                 importAudioLauncher.launch(arrayOf("audio/*"))
             } catch (_: Exception) {
@@ -560,8 +518,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnRecordDhikr.setOnClickListener {
-            if (voiceRecognizer.isListening) {
-                voiceRecognizer.stop()
+            if (VoiceDhikrService.isRunning) {
+                VoiceDhikrService.stop(this)
             }
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
@@ -574,9 +532,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnAddWritten.setOnClickListener {
-            if (voiceRecognizer.isListening) {
-                voiceRecognizer.stop()
-            }
             showAddWrittenDhikrDialog()
         }
 
@@ -592,7 +547,21 @@ class MainActivity : AppCompatActivity() {
     private fun startVoiceRecognition() {
         DhikrAudioPlayer.stop()
         adapter.setPlayingId(null)
-        voiceRecognizer.start()
+        VoiceDhikrService.start(this)
+
+        if (prefs.voiceSyncFloatingCounter) {
+            if (FloatingTasbihService.canDrawOverlays(this)) {
+                prefs.floatingEnabled = true
+                FloatingTasbihService.show(this)
+                updateFloatingUi()
+                Toast.makeText(this, R.string.toast_voice_bg_started, Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(this, R.string.toast_voice_enable_overlay_hint, Toast.LENGTH_LONG).show()
+            }
+        } else {
+            Toast.makeText(this, R.string.toast_voice_bg_started, Toast.LENGTH_LONG).show()
+        }
+        syncVoiceUiFromService()
     }
 
     private fun selectGlobalSpeedChip(speed: Float) {
@@ -666,9 +635,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handlePreviewClick(item: DhikrItem) {
-        if (voiceRecognizer.isListening) {
-            voiceRecognizer.stop()
-        }
         if (DhikrAudioPlayer.currentlyPlayingId == item.id) {
             DhikrAudioPlayer.stop()
             adapter.setPlayingId(null)

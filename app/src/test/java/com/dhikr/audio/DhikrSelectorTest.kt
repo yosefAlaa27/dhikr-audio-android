@@ -25,6 +25,12 @@ class DhikrSelectorTest {
         DhikrItem("subhanallah_short", "سبحان الله وبحمده", "التسبيح والتحميد"),
         DhikrItem("hawqala", "لا حول ولا قوة إلا بالله", "الحوقلة"),
         DhikrItem("baqiyat", "سبحان الله، والحمد لله، ولا إله إلا الله، والله أكبر، ولا حول ولا قوة إلا بالله", "الباقيات"),
+        DhikrItem("la_ilaha_illa_anta", "لا إله إلا أنت سبحانك إني كنت من الظالمين", "دعاء يونس"),
+        DhikrItem("hasbunallah", "حسبنا الله ونعم الوكيل", "التوكل"),
+        DhikrItem("la_sahl", "اللهم لا سهل إلا ما جعلته سهلاً، وأنت تجعل الحزن إذا شئت سهلاً", "تيسير"),
+        DhikrItem("ikfini_halalik", "اللهم اكفني بحلالك عن حرامك، وأغنني بفضلك عمن سواك", "قضاء الدين"),
+        DhikrItem("ighfirli_warhamni", "اللهم اغفر لي، وارحمني، واهدني، وعافني، وارزقني", "الدعاء الجامع"),
+        DhikrItem("sayyid_istighfar", "سيد الاستغفار: اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك…", "سيد الاستغفار"),
         DhikrItem(
             id = "custom_1",
             title = "اللهم اشفني وعافني وارزقني",
@@ -206,5 +212,24 @@ class DhikrSelectorTest {
         )
         assertEquals(1, hypothesisMatch.size)
         assertEquals("hawqala", hypothesisMatch[0].dhikrId)
+    }
+
+    @Test
+    fun voiceMatcher_recognizesExpandedAuthenticSunnahAdhkar() {
+        val yunus = DhikrVoiceMatcher.matchText("لا إله إلا أنت سبحانك إني كنت من الظالمين", sampleItems)
+        assertEquals(1, yunus.size)
+        assertEquals("la_ilaha_illa_anta", yunus[0].dhikrId)
+
+        val hasbunallah = DhikrVoiceMatcher.matchText("حسبنا الله ونعم الوكيل", sampleItems)
+        assertEquals(1, hasbunallah.size)
+        assertEquals("hasbunallah", hasbunallah[0].dhikrId)
+
+        val laSahl = DhikrVoiceMatcher.matchText("اللهم لا سهل إلا ما جعلته سهلا", sampleItems)
+        assertEquals(1, laSahl.size)
+        assertEquals("la_sahl", laSahl[0].dhikrId)
+
+        val sayyid = DhikrVoiceMatcher.matchText("اللهم أنت ربي لا إله إلا أنت خلقتني وأنا عبدك", sampleItems)
+        assertEquals(1, sayyid.size)
+        assertEquals("sayyid_istighfar", sayyid[0].dhikrId)
     }
 }

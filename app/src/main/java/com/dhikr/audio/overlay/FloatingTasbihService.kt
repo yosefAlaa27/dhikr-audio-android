@@ -80,6 +80,20 @@ class FloatingTasbihService : Service() {
                 return START_STICKY
             }
 
+            ACTION_VOICE_PULSE -> {
+                if (rootContainer != null) {
+                    applyAppearanceAndLayout()
+                    rootContainer?.let { animateVoiceRecognizedPulse(it) }
+                    broadcastStateChanged()
+                } else if (prefs.floatingEnabled && canDrawOverlays(this)) {
+                    startAsForeground()
+                    showOverlayView()
+                    rootContainer?.let { animateVoiceRecognizedPulse(it) }
+                    broadcastStateChanged()
+                }
+                return START_STICKY
+            }
+
             else -> {
                 if (!canDrawOverlays(this)) {
                     prefs.floatingEnabled = false
@@ -542,6 +556,26 @@ class FloatingTasbihService : Service() {
             .start()
     }
 
+    private fun animateVoiceRecognizedPulse(view: View) {
+        val baseAlpha = (prefs.floatingOpacityPercent / 100f).coerceIn(0.25f, 0.95f)
+        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        view.animate().cancel()
+        view.animate()
+            .scaleX(1.18f)
+            .scaleY(1.18f)
+            .alpha(0.98f)
+            .setDuration(120L)
+            .withEndAction {
+                view.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .alpha(baseAlpha)
+                    .setDuration(220L)
+                    .start()
+            }
+            .start()
+    }
+
     private fun broadcastStateChanged() {
         val intent = Intent(ACTION_FLOATING_STATE_CHANGED).apply {
             setPackage(packageName)
@@ -562,6 +596,7 @@ class FloatingTasbihService : Service() {
 
         const val ACTION_SHOW = "com.dhikr.audio.action.FLOATING_SHOW"
         const val ACTION_UPDATE = "com.dhikr.audio.action.FLOATING_UPDATE"
+        const val ACTION_VOICE_PULSE = "com.dhikr.audio.action.FLOATING_VOICE_PULSE"
         const val ACTION_HIDE = "com.dhikr.audio.action.FLOATING_HIDE"
         const val ACTION_FLOATING_STATE_CHANGED = "com.dhikr.audio.action.FLOATING_STATE_CHANGED"
 
@@ -586,6 +621,19 @@ class FloatingTasbihService : Service() {
             if (!prefs.floatingEnabled || !canDrawOverlays(context)) return
             val intent = Intent(context, FloatingTasbihService::class.java).apply {
                 action = ACTION_UPDATE
+            }
+            try {
+                context.startService(intent)
+            } catch (_: Exception) {
+                ContextCompat.startForegroundService(context, intent)
+            }
+        }
+
+        fun pulseRecognized(context: Context) {
+            val prefs = DhikrPrefs(context)
+            if (!prefs.floatingEnabled || !canDrawOverlays(context)) return
+            val intent = Intent(context, FloatingTasbihService::class.java).apply {
+                action = ACTION_VOICE_PULSE
             }
             try {
                 context.startService(intent)
