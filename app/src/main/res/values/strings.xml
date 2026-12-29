@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ذِكر صوتي</string>
+    <string name="app_subtitle">تذكير صوتي تلقائي بالأذكار</string>
+
+    <string name="master_toggle_title">تفعيل الذكر الصوتي</string>
+    <string name="status_disabled">التذكير الصوتي متوقف حالياً</string>
+    <string name="status_enabled_next">الذكر القادم الساعة %1$s • %2$s</string>
+    <string name="status_enabled_ready">مفعّل • %1$s</string>
+    <string name="btn_test_now">تجربة الصوت الآن</string>
+    <string name="toast_test_played">تم تشغيل الذكر الصوتي</string>
+    <string name="toast_enabled">تم تفعيل الذكر الصوتي (%1$s)</string>
+    <string name="toast_disabled">تم إيقاف الذكر الصوتي</string>
+
+    <string name="section_interval_title">التكرار (كل قد إيه؟)</string>
+    <string name="chip_1m">1 د</string>
+    <string name="chip_5m">5 د</string>
+    <string name="chip_10m">10 د</string>
+    <string name="chip_15m">15 د</string>
+    <string name="chip_30m">30 د</string>
+    <string name="chip_60m">1 س</string>
+    <string name="chip_120m">2 س</string>
+    <string name="chip_custom">مخصص</string>
+    <string name="dialog_custom_title">تحديد وقت مخصص</string>
+    <string name="dialog_custom_hint">عدد الدقائق (من 1 إلى 1440)</string>
+    <string name="dialog_save">حفظ</string>
+    <string name="dialog_cancel">إلغاء</string>
+    <string name="error_invalid_minutes">أدخل رقماً صحيحاً بين 1 و 1440 دقيقة</string>
+
+    <string name="section_settings_title">الإعدادات</string>
+    <string name="setting_notification_title">إظهار إشعار مع الصوت</string>
+    <string name="setting_notification_off_desc">سيصدر صوت الذكر فقط بدون إشعار</string>
+    <string name="setting_notification_on_desc">سيظهر إشعار صامت بنص الذكر مع الصوت</string>
+    <string name="setting_silent_title">عدم التشغيل في الوضع الصامت</string>
+    <string name="setting_silent_desc">تخطي الصوت عندما يكون الهاتف صامتاً أو على الاهتزاز</string>
+    <string name="setting_volume_title">مستوى صوت الذكر</string>
+    <string name="setting_mode_title">طريقة اختيار الذكر</string>
+    <string name="mode_sequential">بالتتابع</string>
+    <string name="mode_random">عشوائي</string>
+
+    <string name="section_adhkar_title">الأذكار الصوتية</string>
+    <string name="adhkar_selected_count">%1$d مفعّل</string>
+    <string name="btn_select_all">تحديد الكل</string>
+    <string name="toast_keep_one_dhikr">يجب اختيار ذكر واحد على الأقل</string>
+    <string name="cd_play_preview">تشغيل معاينة الصوت</string>
+    <string name="cd_stop_preview">إيقاف المعاينة</string>
+
+    <string name="reliability_title">ضمان عمل الصوت في الخلفية</string>
+    <string name="reliability_desc">لضمان صدور صوت الذكر بدقة حتى عند إغلاق الشاشة على جميع إصدارات الأندرويد:</string>
+    <string name="btn_grant_exact_alarm">تفعيل التوقيت الدقيق</string>
+    <string name="btn_ignore_battery">استثناء من توفير البطارية</string>
+
+    <string name="notification_channel_name">تنبيهات الذكر المرئية</string>
+    <string name="notification_channel_desc">إشعار صامت يعرض نص الذكر عند تفعيل خيار الإشعارات</string>
+    <string name="toast_notification_permission_denied">يرجى السماح بالإشعارات من إعدادات الجهاز لإظهار الإشعار</string>
+    <string name="footer_offline_note">جميع الأصوات مدمجة داخل التطبيق ويعمل بالكامل بدون إنترنت</string>
+</resources>

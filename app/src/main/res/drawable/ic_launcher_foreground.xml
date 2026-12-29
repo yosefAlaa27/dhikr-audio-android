@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Elegant crescent moon -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M56,30 C43.8,30 34,39.8 34,52 C34,64.2 43.8,74 56,74 C61.2,74 66,72.2 69.8,69.2 C66.8,70.2 63.6,70.5 60.2,69.8 C50.8,67.8 44.5,58.6 46.5,49.2 C48,42.2 53.5,36.8 60.4,35.4 C63.6,34.8 66.8,35.1 69.6,36 C65.8,32.3 61.1,30 56,30 Z" />
+    <!-- Subtle sound wave arcs in warm gold -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M62,46 C65.5,49 65.5,55 62,58"
+        android:strokeColor="#E2BA61"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.5" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M68,41 C74,46.5 74,57.5 68,63"
+        android:strokeColor="#E2BA61"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.5" />
+</vector>
