@@ -2,9 +2,12 @@ package com.dhikr.audio
 
 import com.dhikr.audio.data.DhikrSelector
 import com.dhikr.audio.data.SelectionMode
+import com.dhikr.audio.overlay.FloatingTasbihMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class DhikrSelectorTest {
 
@@ -44,7 +47,7 @@ class DhikrSelectorTest {
             orderedIds = ids,
             lastIndex = 1,
             mode = SelectionMode.RANDOM,
-            randomInt = { 1 } // force collision with lastIndex
+            randomInt = { 1 }
         )
         assertNotEquals("allahu_akbar", chosen)
         assertEquals(2, idx)
@@ -68,5 +71,50 @@ class DhikrSelectorTest {
         assertEquals("كل ساعتين", DhikrSelector.formatIntervalArabic(120))
         assertEquals("كل 3 ساعات", DhikrSelector.formatIntervalArabic(180))
         assertEquals("كل ساعة و 30 دقيقة", DhikrSelector.formatIntervalArabic(90))
+    }
+
+    @Test
+    fun floatingTasbih_incrementCapsAt9999AndUsesEnglishDigits() {
+        val prevLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale("ar", "EG"))
+            assertEquals(1, FloatingTasbihMath.increment(0))
+            assertEquals(9999, FloatingTasbihMath.increment(9998))
+            assertEquals(9999, FloatingTasbihMath.increment(9999))
+            assertEquals("0", FloatingTasbihMath.formatEnglishCount(-5))
+            assertEquals("42", FloatingTasbihMath.formatEnglishCount(42))
+            assertEquals("9999", FloatingTasbihMath.formatEnglishCount(15000))
+        } finally {
+            Locale.setDefault(prevLocale)
+        }
+    }
+
+    @Test
+    fun floatingTasbih_diameterOpacityAndWallDocking() {
+        assertEquals(30, FloatingTasbihMath.clampDiameterDp(10))
+        assertEquals(44, FloatingTasbihMath.clampDiameterDp(44))
+        assertEquals(68, FloatingTasbihMath.clampDiameterDp(200))
+
+        assertEquals(25, FloatingTasbihMath.clampOpacityPercent(5))
+        assertEquals(55, FloatingTasbihMath.clampOpacityPercent(55))
+        assertEquals(90, FloatingTasbihMath.clampOpacityPercent(100))
+
+        // 4-digit count gets smaller text than 1-digit count at same diameter
+        assertTrue(
+            FloatingTasbihMath.textSizeSpFor(32, 9999) < FloatingTasbihMath.textSizeSpFor(32, 5)
+        )
+
+        assertEquals(
+            FloatingTasbihMath.DockSide.LEFT,
+            FloatingTasbihMath.detectWallDock(xPx = 8, bubbleWidthPx = 120, screenWidthPx = 1080, thresholdPx = 30)
+        )
+        assertEquals(
+            FloatingTasbihMath.DockSide.RIGHT,
+            FloatingTasbihMath.detectWallDock(xPx = 940, bubbleWidthPx = 120, screenWidthPx = 1080, thresholdPx = 30)
+        )
+        assertEquals(
+            FloatingTasbihMath.DockSide.NONE,
+            FloatingTasbihMath.detectWallDock(xPx = 450, bubbleWidthPx = 120, screenWidthPx = 1080, thresholdPx = 30)
+        )
     }
 }

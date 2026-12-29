@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ذِكر صوتي</string>
-    <string name="app_subtitle">تذكير صوتي تلقائي بالأذكار</string>
+    <string name="app_subtitle">أذكار بصوت الشيخ حمد الدريهم + سبحة عائمة</string>
 
     <string name="master_toggle_title">تفعيل الذكر الصوتي</string>
     <string name="status_disabled">التذكير الصوتي متوقف حالياً</string>
@@ -38,12 +38,51 @@
     <string name="mode_sequential">بالتتابع</string>
     <string name="mode_random">عشوائي</string>
 
+    <!-- Floating Transparent Mini Tasbih Counter -->
+    <string name="section_floating_title">السبحة العائمة الشفافة</string>
+    <string name="floating_toggle_title">إظهار العداد العائم فوق التطبيقات</string>
+    <string name="floating_toggle_desc">دائرة صغيرة وشفافة للعد (0–9999) تلتصق بحافة الشاشة</string>
+    <string name="floating_count_label">العدد الحالي</string>
+    <string name="floating_reset_btn">تصفير</string>
+    <string name="floating_diameter_title">قطر الدائرة العائمة</string>
+    <string name="floating_opacity_title">درجة الوضوح (الشفافية)</string>
+    <string name="floating_tip">اضغط على الدائرة للعد حتى 9999 • اسحبها لحافة الشاشة لتلتصق وتصغر كمربع صغير، واضغط عليه لتظهر مرة أخرى</string>
+    <string name="floating_permission_toast">فعّل إذن الظهور فوق التطبيقات الأخرى ثم ارجع للتطبيق</string>
+    <string name="floating_count_reset_toast">تم تصفير العداد</string>
+    <string name="floating_channel_name">السبحة العائمة</string>
+    <string name="floating_notif_title">السبحة العائمة تعمل</string>
+    <string name="floating_notif_desc">اضغط لفتح التطبيق أو إخفاء العداد العائم</string>
+    <string name="floating_notif_hide">إخفاء</string>
+
+    <!-- Adhkar List & Custom Audio -->
     <string name="section_adhkar_title">الأذكار الصوتية</string>
     <string name="adhkar_selected_count">%1$d مفعّل</string>
     <string name="btn_select_all">تحديد الكل</string>
+    <string name="btn_import_audio">استيراد صوت</string>
+    <string name="btn_record_dhikr">تسجيل بصوتك</string>
     <string name="toast_keep_one_dhikr">يجب اختيار ذكر واحد على الأقل</string>
     <string name="cd_play_preview">تشغيل معاينة الصوت</string>
     <string name="cd_stop_preview">إيقاف المعاينة</string>
+    <string name="cd_delete_custom">حذف الذكر المخصص</string>
+
+    <!-- Custom Audio Dialogs -->
+    <string name="dialog_import_title">تسمية الذكر المضاف</string>
+    <string name="dialog_dhikr_name_hint">اكتب اسم الذكر (مثلاً: أستغفر الله)</string>
+    <string name="error_empty_name">يرجى كتابة اسم الذكر</string>
+    <string name="toast_custom_added">تمت إضافة الذكر الصوتي وتفعيله</string>
+    <string name="toast_custom_import_failed">تعذر قراءة الملف الصوتي المختار</string>
+    <string name="toast_custom_deleted">تم حذف الذكر المخصص</string>
+
+    <string name="dialog_record_title">تسجيل ذكر بصوتك</string>
+    <string name="record_status_ready">اضغط "بدء التسجيل" ثم اقرأ الذكر بوضوح (حتى 20 ثانية)</string>
+    <string name="record_status_recording">جاري التسجيل… %1$02d ثانية</string>
+    <string name="record_status_done">تم التسجيل (%1$02d ثانية) — يمكنك المعاينة أو الحفظ</string>
+    <string name="btn_start_record">بدء التسجيل</string>
+    <string name="btn_stop_record">إيقاف</string>
+    <string name="btn_preview_record">سماع التسجيل</string>
+    <string name="toast_mic_permission_denied">يرجى السماح بإذن الميكروفون لتسجيل ذكر بصوتك</string>
+    <string name="toast_record_too_short">التسجيل قصير جداً، حاول مرة أخرى</string>
+    <string name="toast_record_failed">تعذر بدء التسجيل على هذا الجهاز</string>
 
     <string name="reliability_title">ضمان عمل الصوت في الخلفية</string>
     <string name="reliability_desc">لضمان صدور صوت الذكر بدقة حتى عند إغلاق الشاشة على جميع إصدارات الأندرويد:</string>
@@ -53,5 +92,5 @@
     <string name="notification_channel_name">تنبيهات الذكر المرئية</string>
     <string name="notification_channel_desc">إشعار صامت يعرض نص الذكر عند تفعيل خيار الإشعارات</string>
     <string name="toast_notification_permission_denied">يرجى السماح بالإشعارات من إعدادات الجهاز لإظهار الإشعار</string>
-    <string name="footer_offline_note">جميع الأصوات مدمجة داخل التطبيق ويعمل بالكامل بدون إنترنت</string>
+    <string name="footer_offline_note">18 صوتاً بشرياً مدمجاً بصوت الشيخ حمد الدريهم + دعم إضافة أصواتك الخاصة بدون إنترنت</string>
 </resources>

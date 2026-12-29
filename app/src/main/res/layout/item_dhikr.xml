@@ -31,7 +31,7 @@
             android:textColor="@color/text_primary"
             android:textSize="15sp"
             android:textStyle="bold"
-            tools:text="أستغفر الله العظيم" />
+            tools:text="أستغفر الله وأتوب إليه" />
 
         <TextView
             android:id="@+id/tvDhikrSubtitle"
@@ -40,8 +40,28 @@
             android:layout_marginTop="2dp"
             android:textColor="@color/text_secondary"
             android:textSize="12sp"
-            tools:text="الاستغفار" />
+            tools:text="الاستغفار • بصوت الشيخ حمد الدريهم" />
     </LinearLayout>
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/btnDeleteCustomCard"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginEnd="6dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="@color/danger_bg"
+        app:cardCornerRadius="18dp"
+        app:cardElevation="0dp"
+        tools:visibility="visible">
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/cd_delete_custom"
+            android:padding="8dp"
+            android:src="@drawable/ic_delete"
+            app:tint="@color/danger_icon" />
+    </com.google.android.material.card.MaterialCardView>
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/btnPlayPreviewCard"

@@ -10,16 +10,16 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import com.dhikr.audio.data.DhikrItem
+import java.io.File
 
 /**
- * Thread-safe audio player for bundled spoken Dhikr clips.
- * Supports Android 5.0 (API 21) through Android 15 (API 35) with ducking audio focus,
- * phone-call awareness, optional silent-mode respect, and watchdog timeout cleanup.
+ * Thread-safe audio player supporting both bundled raw Sheikh MP3 clips and
+ * user-imported/recorded custom audio files across Android 5.0 (API 21) – Android 15 (API 35).
  */
 object DhikrAudioPlayer {
 
     private const val TAG = "DhikrAudioPlayer"
-    private const val DEFAULT_MAX_DURATION_MS = 9_000L
+    private const val DEFAULT_MAX_DURATION_MS = 22_000L
 
     private val lock = Any()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -64,7 +64,6 @@ object DhikrAudioPlayer {
             }
         }
 
-        // Stop any previous playback first
         stop()
 
         val attributes = AudioAttributes.Builder()
@@ -82,11 +81,27 @@ object DhikrAudioPlayer {
                 val player = MediaPlayer()
                 player.setAudioAttributes(attributes)
 
-                val afd = appContext.resources.openRawResourceFd(item.rawResId)
-                try {
-                    player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                } finally {
-                    afd.close()
+                val customPath = item.customFilePath
+                val rawRes = item.rawResId
+                when {
+                    customPath != null && File(customPath).exists() -> {
+                        player.setDataSource(customPath)
+                    }
+
+                    rawRes != null -> {
+                        val afd = appContext.resources.openRawResourceFd(rawRes)
+                        try {
+                            player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                        } finally {
+                            afd.close()
+                        }
+                    }
+
+                    else -> {
+                        player.release()
+                        finishAndCleanup()
+                        return
+                    }
                 }
 
                 val clampedVol = volume.coerceIn(0.1f, 1.0f)
@@ -118,6 +133,29 @@ object DhikrAudioPlayer {
                 finishAndCleanup()
             }
         }
+    }
+
+    fun playFilePreview(
+        context: Context,
+        filePath: String,
+        volume: Float,
+        onComplete: () -> Unit = {}
+    ) {
+        val tempItem = DhikrItem(
+            id = "__preview_recording__",
+            title = "",
+            subtitle = "",
+            rawResId = null,
+            customFilePath = filePath
+        )
+        play(
+            context = context,
+            item = tempItem,
+            volume = volume,
+            checkEnvironment = false,
+            respectSilentMode = false,
+            onComplete = onComplete
+        )
     }
 
     fun stop() {

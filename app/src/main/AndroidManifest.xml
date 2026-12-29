@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Keeps CPU awake briefly (~3-5s) while playing spoken Dhikr audio when screen is off -->
+    <!-- Keeps CPU awake briefly while playing spoken Dhikr audio when screen is off -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Restores the scheduled spoken Dhikr automatically after device reboot -->
@@ -16,6 +16,14 @@
 
     <!-- Optional: lets the user exempt the app from aggressive OEM battery killing -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Optional: only used when the user enables the floating transparent Tasbih counter -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <!-- Optional: only requested if the user taps "تسجيل ذكر بصوتك" -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
         android:allowBackup="true"
@@ -34,6 +42,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".overlay.FloatingTasbihService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Floating transparent Tasbih counter overlay controlled by the user" />
+        </service>
 
         <receiver
             android:name=".scheduler.DhikrAlarmReceiver"

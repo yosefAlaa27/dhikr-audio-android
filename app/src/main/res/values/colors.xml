@@ -25,6 +25,9 @@
     <color name="warning_stroke">#F2D399</color>
     <color name="warning_text">#7A5300</color>
 
+    <color name="danger_bg">#FDECEC</color>
+    <color name="danger_icon">#C62828</color>
+
     <color name="play_btn_bg">#E6F4EE</color>
     <color name="play_btn_active_bg">#0F6B52</color>
     <color name="play_btn_icon">#0F6B52</color>

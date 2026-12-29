@@ -1,6 +1,7 @@
 package com.dhikr.audio.ui
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
@@ -9,13 +10,20 @@ import com.dhikr.audio.data.DhikrItem
 import com.dhikr.audio.databinding.ItemDhikrBinding
 
 class DhikrListAdapter(
-    private val items: List<DhikrItem>,
+    private var items: List<DhikrItem>,
     private var selectedIds: Set<String>,
     private val onToggleItem: (DhikrItem, Boolean) -> Unit,
-    private val onPreviewClick: (DhikrItem) -> Unit
+    private val onPreviewClick: (DhikrItem) -> Unit,
+    private val onDeleteCustom: (DhikrItem) -> Unit
 ) : RecyclerView.Adapter<DhikrListAdapter.DhikrViewHolder>() {
 
     private var playingId: String? = null
+
+    fun updateItems(newItems: List<DhikrItem>, newSelectedIds: Set<String>) {
+        items = newItems
+        selectedIds = newSelectedIds
+        notifyDataSetChanged()
+    }
 
     fun updateSelection(newSelectedIds: Set<String>) {
         selectedIds = newSelectedIds
@@ -57,6 +65,16 @@ class DhikrListAdapter(
 
             binding.root.setOnClickListener {
                 onToggleItem(item, !isChecked)
+            }
+
+            if (item.isCustom) {
+                binding.btnDeleteCustomCard.visibility = View.VISIBLE
+                binding.btnDeleteCustomCard.setOnClickListener {
+                    onDeleteCustom(item)
+                }
+            } else {
+                binding.btnDeleteCustomCard.visibility = View.GONE
+                binding.btnDeleteCustomCard.setOnClickListener(null)
             }
 
             val isPlaying = playingId == item.id

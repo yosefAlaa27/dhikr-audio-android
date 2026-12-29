@@ -2,11 +2,14 @@ package com.dhikr.audio.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.dhikr.audio.overlay.FloatingTasbihMath
 
 class DhikrPrefs(context: Context) {
 
+    private val appContext = context.applicationContext
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val customStore = CustomDhikrStore(appContext)
 
     var isEnabled: Boolean
         get() = prefs.getBoolean(KEY_ENABLED, false)
@@ -39,14 +42,15 @@ class DhikrPrefs(context: Context) {
 
     var selectedDhikrIds: Set<String>
         get() {
+            val customItems = customStore.getCustomItems()
             val stored = prefs.getStringSet(KEY_SELECTED_IDS, null)
-            val valid = stored?.filter { DhikrCatalog.findById(it) != null }?.toSet()
+            val valid = stored?.filter { DhikrCatalog.findById(it, customItems) != null }?.toSet()
             return if (!valid.isNullOrEmpty()) valid else DhikrCatalog.defaultSelectedIds()
         }
         set(value) {
-            val valid = value.filter { DhikrCatalog.findById(it) != null }.toSet()
+            val customItems = customStore.getCustomItems()
+            val valid = value.filter { DhikrCatalog.findById(it, customItems) != null }.toSet()
             val safeSet = if (valid.isNotEmpty()) valid else DhikrCatalog.defaultSelectedIds()
-            // Pass a fresh HashSet copy to avoid Android SharedPreferences StringSet mutation pitfalls
             prefs.edit().putStringSet(KEY_SELECTED_IDS, HashSet(safeSet)).apply()
         }
 
@@ -58,11 +62,57 @@ class DhikrPrefs(context: Context) {
         get() = prefs.getLong(KEY_NEXT_TRIGGER_AT, 0L)
         set(value) = prefs.edit().putLong(KEY_NEXT_TRIGGER_AT, value).apply()
 
+    // --- Floating Transparent Mini Tasbih Counter Preferences ---
+
+    var floatingEnabled: Boolean
+        get() = prefs.getBoolean(KEY_FLOATING_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_FLOATING_ENABLED, value).apply()
+
+    var floatingCount: Int
+        get() = FloatingTasbihMath.clampCount(prefs.getInt(KEY_FLOATING_COUNT, 0))
+        set(value) = prefs.edit().putInt(KEY_FLOATING_COUNT, FloatingTasbihMath.clampCount(value)).apply()
+
+    var floatingDiameterDp: Int
+        get() = FloatingTasbihMath.clampDiameterDp(
+            prefs.getInt(KEY_FLOATING_DIAMETER_DP, FloatingTasbihMath.DEFAULT_DIAMETER_DP)
+        )
+        set(value) = prefs.edit()
+            .putInt(KEY_FLOATING_DIAMETER_DP, FloatingTasbihMath.clampDiameterDp(value))
+            .apply()
+
+    var floatingOpacityPercent: Int
+        get() = FloatingTasbihMath.clampOpacityPercent(
+            prefs.getInt(KEY_FLOATING_OPACITY, FloatingTasbihMath.DEFAULT_OPACITY_PERCENT)
+        )
+        set(value) = prefs.edit()
+            .putInt(KEY_FLOATING_OPACITY, FloatingTasbihMath.clampOpacityPercent(value))
+            .apply()
+
+    var floatingPosX: Int
+        get() = prefs.getInt(KEY_FLOATING_X, -1)
+        set(value) = prefs.edit().putInt(KEY_FLOATING_X, value).apply()
+
+    var floatingPosY: Int
+        get() = prefs.getInt(KEY_FLOATING_Y, 320)
+        set(value) = prefs.edit().putInt(KEY_FLOATING_Y, value).apply()
+
+    var floatingDockedSide: FloatingTasbihMath.DockSide
+        get() {
+            val raw = prefs.getString(KEY_FLOATING_DOCK_SIDE, null)
+            return FloatingTasbihMath.DockSide.entries.firstOrNull { it.name == raw }
+                ?: FloatingTasbihMath.DockSide.NONE
+        }
+        set(value) = prefs.edit().putString(KEY_FLOATING_DOCK_SIDE, value.name).apply()
+
+    fun getAllAvailableItems(): List<DhikrItem> =
+        DhikrCatalog.allItems(customStore.getCustomItems())
+
     fun getOrderedSelectedItems(): List<DhikrItem> =
-        DhikrCatalog.orderedSelected(selectedDhikrIds)
+        DhikrCatalog.orderedSelected(selectedDhikrIds, customStore.getCustomItems())
 
     fun pickAndAdvanceNextItem(): DhikrItem {
-        val activeItems = getOrderedSelectedItems()
+        val customItems = customStore.getCustomItems()
+        val activeItems = DhikrCatalog.orderedSelected(selectedDhikrIds, customItems)
         val ids = activeItems.map { it.id }
         val (chosenId, newIndex) = DhikrSelector.pickNextId(
             orderedIds = ids,
@@ -70,7 +120,7 @@ class DhikrPrefs(context: Context) {
             mode = selectionMode
         )
         lastPlayedIndex = newIndex
-        return DhikrCatalog.findById(chosenId) ?: activeItems.first()
+        return DhikrCatalog.findById(chosenId, customItems) ?: activeItems.first()
     }
 
     companion object {
@@ -84,6 +134,14 @@ class DhikrPrefs(context: Context) {
         private const val KEY_SELECTED_IDS = "selected_dhikr_ids"
         private const val KEY_LAST_PLAYED_INDEX = "last_played_index"
         private const val KEY_NEXT_TRIGGER_AT = "next_trigger_at_millis"
+
+        private const val KEY_FLOATING_ENABLED = "floating_enabled"
+        private const val KEY_FLOATING_COUNT = "floating_count"
+        private const val KEY_FLOATING_DIAMETER_DP = "floating_diameter_dp"
+        private const val KEY_FLOATING_OPACITY = "floating_opacity_percent"
+        private const val KEY_FLOATING_X = "floating_pos_x"
+        private const val KEY_FLOATING_Y = "floating_pos_y"
+        private const val KEY_FLOATING_DOCK_SIDE = "floating_dock_side"
 
         const val DEFAULT_INTERVAL_MINUTES = 15
         const val DEFAULT_VOLUME = 0.9f

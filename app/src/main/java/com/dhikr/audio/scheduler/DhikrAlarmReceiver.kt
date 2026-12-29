@@ -3,6 +3,8 @@ package com.dhikr.audio.scheduler
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import com.dhikr.audio.audio.DhikrAudioPlayer
@@ -12,9 +14,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Fires when AlarmManager triggers a scheduled Dhikr.
- * Plays the bundled spoken Arabic audio clip via goAsync() + WakeLock WITHOUT forcing
- * a foreground-service notification. Only posts a visual notification if the user
- * enabled "إظهار إشعار مع الصوت".
+ * Plays bundled real Sheikh voices (or custom user voices) WITHOUT forcing any notification
+ * when showNotification == false. Uses dual-safe release so BroadcastReceiver never ANRs even
+ * on longer 12-18 second Adhkar while keeping WakeLock active until audio finishes.
  */
 class DhikrAlarmReceiver : BroadcastReceiver() {
 
@@ -28,14 +30,15 @@ class DhikrAlarmReceiver : BroadcastReceiver() {
             return
         }
 
-        // Always reschedule the next cycle first so timing never stalls.
         if (!isTest) {
             DhikrScheduler.scheduleNext(appContext)
         }
 
         val item = prefs.pickAndAdvanceNextItem()
         val pendingResult = goAsync()
-        val finished = AtomicBoolean(false)
+        val mainHandler = Handler(Looper.getMainLooper())
+        val pendingFinished = AtomicBoolean(false)
+        val wakeLockReleased = AtomicBoolean(false)
 
         val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val wakeLock = try {
@@ -48,21 +51,29 @@ class DhikrAlarmReceiver : BroadcastReceiver() {
             null
         }
 
-        fun finishOnce() {
-            if (!finished.compareAndSet(false, true)) return
-            try {
-                if (wakeLock != null && wakeLock.isHeld) {
-                    wakeLock.release()
-                }
-            } catch (_: Exception) {
-            }
+        fun finishPendingOnce() {
+            if (!pendingFinished.compareAndSet(false, true)) return
             try {
                 pendingResult.finish()
             } catch (_: Exception) {
             }
         }
 
-        // Post a silent visual notification ONLY if the user explicitly enabled it.
+        fun releaseAllOnce() {
+            finishPendingOnce()
+            if (!wakeLockReleased.compareAndSet(false, true)) return
+            try {
+                if (wakeLock != null && wakeLock.isHeld) {
+                    wakeLock.release()
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        // Guarantee BroadcastReceiver finishes well inside Android's 10s ANR window
+        val pendingGuard = Runnable { finishPendingOnce() }
+        mainHandler.postDelayed(pendingGuard, PENDING_RESULT_MAX_MS)
+
         if (prefs.showNotification) {
             DhikrNotifier.showDhikrNotification(appContext, item)
         }
@@ -74,14 +85,18 @@ class DhikrAlarmReceiver : BroadcastReceiver() {
             checkEnvironment = !isTest,
             respectSilentMode = prefs.respectSilentMode,
             maxDurationMs = MAX_PLAYBACK_MS,
-            onComplete = { finishOnce() }
+            onComplete = {
+                mainHandler.removeCallbacks(pendingGuard)
+                releaseAllOnce()
+            }
         )
     }
 
     companion object {
         private const val TAG = "DhikrAlarmReceiver"
         private const val WAKELOCK_TAG = "DhikrAudio:PlayWakeLock"
-        private const val WAKELOCK_TIMEOUT_MS = 9_500L
-        private const val MAX_PLAYBACK_MS = 8_800L
+        private const val PENDING_RESULT_MAX_MS = 8_200L
+        private const val MAX_PLAYBACK_MS = 20_000L
+        private const val WAKELOCK_TIMEOUT_MS = 22_000L
     }
 }

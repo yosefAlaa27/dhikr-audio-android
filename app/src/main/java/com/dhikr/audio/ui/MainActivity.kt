@@ -4,11 +4,16 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
@@ -22,16 +27,21 @@ import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.dhikr.audio.R
 import com.dhikr.audio.audio.DhikrAudioPlayer
-import com.dhikr.audio.data.DhikrCatalog
+import com.dhikr.audio.data.CustomDhikrStore
 import com.dhikr.audio.data.DhikrItem
 import com.dhikr.audio.data.DhikrPrefs
 import com.dhikr.audio.data.DhikrSelector
 import com.dhikr.audio.data.SelectionMode
 import com.dhikr.audio.databinding.ActivityMainBinding
 import com.dhikr.audio.databinding.DialogCustomIntervalBinding
+import com.dhikr.audio.databinding.DialogNameCustomDhikrBinding
+import com.dhikr.audio.databinding.DialogRecordDhikrBinding
 import com.dhikr.audio.notification.DhikrNotifier
+import com.dhikr.audio.overlay.FloatingTasbihMath
+import com.dhikr.audio.overlay.FloatingTasbihService
 import com.dhikr.audio.scheduler.DhikrScheduler
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -41,9 +51,11 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: DhikrPrefs
+    private lateinit var customStore: CustomDhikrStore
     private lateinit var adapter: DhikrListAdapter
 
     private var suppressListeners = false
+    private var awaitingOverlayPermission = false
 
     private val presetIntervals = mapOf(
         R.id.chip1m to 1,
@@ -73,9 +85,30 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val scheduleUpdateReceiver = object : BroadcastReceiver() {
+    private val micPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            showRecordDhikrDialog()
+        } else {
+            Toast.makeText(this, R.string.toast_mic_permission_denied, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private val importAudioLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            showNameImportedDhikrDialog(uri)
+        }
+    }
+
+    private val liveStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            updateScheduleStatusUi()
+            when (intent?.action) {
+                DhikrScheduler.ACTION_SCHEDULE_UPDATED -> updateScheduleStatusUi()
+                FloatingTasbihService.ACTION_FLOATING_STATE_CHANGED -> updateFloatingUi()
+            }
         }
     }
 
@@ -85,6 +118,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = DhikrPrefs(this)
+        customStore = CustomDhikrStore(this)
 
         applyEdgeToEdgeInsets()
         setupAdhkarList()
@@ -94,10 +128,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        val filter = IntentFilter(DhikrScheduler.ACTION_SCHEDULE_UPDATED)
+        val filter = IntentFilter().apply {
+            addAction(DhikrScheduler.ACTION_SCHEDULE_UPDATED)
+            addAction(FloatingTasbihService.ACTION_FLOATING_STATE_CHANGED)
+        }
         ContextCompat.registerReceiver(
             this,
-            scheduleUpdateReceiver,
+            liveStateReceiver,
             filter,
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
@@ -105,11 +142,24 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // If enabled and next trigger has already elapsed while device was off, refresh schedule
         if (prefs.isEnabled && prefs.nextTriggerAtMillis <= System.currentTimeMillis()) {
             DhikrScheduler.scheduleNext(this)
         }
+
+        if (awaitingOverlayPermission) {
+            awaitingOverlayPermission = false
+            if (FloatingTasbihService.canDrawOverlays(this)) {
+                prefs.floatingEnabled = true
+                FloatingTasbihService.show(this)
+            } else {
+                prefs.floatingEnabled = false
+            }
+        } else if (prefs.floatingEnabled && !FloatingTasbihService.canDrawOverlays(this)) {
+            prefs.floatingEnabled = false
+        }
+
         updateScheduleStatusUi()
+        updateFloatingUi()
         updateReliabilityCard()
         adapter.setPlayingId(DhikrAudioPlayer.currentlyPlayingId)
     }
@@ -117,7 +167,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         try {
-            unregisterReceiver(scheduleUpdateReceiver)
+            unregisterReceiver(liveStateReceiver)
         } catch (_: IllegalArgumentException) {
         }
     }
@@ -140,10 +190,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupAdhkarList() {
         adapter = DhikrListAdapter(
-            items = DhikrCatalog.items,
+            items = prefs.getAllAvailableItems(),
             selectedIds = prefs.selectedDhikrIds,
             onToggleItem = { item, checked -> handleDhikrToggle(item, checked) },
-            onPreviewClick = { item -> handlePreviewClick(item) }
+            onPreviewClick = { item -> handlePreviewClick(item) },
+            onDeleteCustom = { item -> handleDeleteCustom(item) }
         )
         binding.recyclerAdhkar.layoutManager = LinearLayoutManager(this)
         binding.recyclerAdhkar.adapter = adapter
@@ -171,6 +222,7 @@ class MainActivity : AppCompatActivity() {
         selectIntervalChip(prefs.intervalMinutes)
         updateNotificationUi()
         updateScheduleStatusUi()
+        updateFloatingUi()
         updateSelectedCountUi()
 
         suppressListeners = false
@@ -228,7 +280,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Allow re-tapping the custom chip even when it is already checked
         binding.chipCustom.setOnClickListener {
             if (!suppressListeners) {
                 showCustomIntervalDialog()
@@ -274,11 +325,83 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // --- Floating Transparent Mini Tasbih Counter listeners ---
+        binding.switchFloatingCounter.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressListeners) return@setOnCheckedChangeListener
+            if (isChecked) {
+                if (FloatingTasbihService.canDrawOverlays(this)) {
+                    prefs.floatingEnabled = true
+                    FloatingTasbihService.show(this)
+                    updateFloatingUi()
+                } else {
+                    suppressListeners = true
+                    binding.switchFloatingCounter.isChecked = false
+                    suppressListeners = false
+                    awaitingOverlayPermission = true
+                    openOverlayPermissionSettings()
+                }
+            } else {
+                prefs.floatingEnabled = false
+                FloatingTasbihService.hide(this)
+                updateFloatingUi()
+            }
+        }
+
+        binding.sliderFloatingDiameter.addOnChangeListener { _, value, fromUser ->
+            val dp = value.roundToInt().coerceIn(
+                FloatingTasbihMath.MIN_DIAMETER_DP,
+                FloatingTasbihMath.MAX_DIAMETER_DP
+            )
+            binding.tvFloatingDiameterValue.text = String.format(Locale.US, "%d dp", dp)
+            if (fromUser) {
+                prefs.floatingDiameterDp = dp
+                FloatingTasbihService.updateIfRunning(this)
+            }
+        }
+
+        binding.sliderFloatingOpacity.addOnChangeListener { _, value, fromUser ->
+            val pct = value.roundToInt().coerceIn(
+                FloatingTasbihMath.MIN_OPACITY_PERCENT,
+                FloatingTasbihMath.MAX_OPACITY_PERCENT
+            )
+            binding.tvFloatingOpacityValue.text = String.format(Locale.US, "%d%%", pct)
+            if (fromUser) {
+                prefs.floatingOpacityPercent = pct
+                FloatingTasbihService.updateIfRunning(this)
+            }
+        }
+
+        binding.btnResetFloatingCount.setOnClickListener {
+            prefs.floatingCount = 0
+            updateFloatingUi()
+            FloatingTasbihService.updateIfRunning(this)
+            Toast.makeText(this, R.string.floating_count_reset_toast, Toast.LENGTH_SHORT).show()
+        }
+
+        // --- Adhkar list & custom audio ---
         binding.btnSelectAll.setOnClickListener {
-            val allIds = DhikrCatalog.items.map { it.id }.toSet()
+            val allIds = prefs.getAllAvailableItems().map { it.id }.toSet()
             prefs.selectedDhikrIds = allIds
             adapter.updateSelection(allIds)
             updateSelectedCountUi()
+        }
+
+        binding.btnImportAudio.setOnClickListener {
+            try {
+                importAudioLauncher.launch(arrayOf("audio/*"))
+            } catch (_: Exception) {
+                Toast.makeText(this, R.string.toast_custom_import_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        binding.btnRecordDhikr.setOnClickListener {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                showRecordDhikrDialog()
+            } else {
+                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
         }
 
         binding.btnGrantExactAlarm.setOnClickListener {
@@ -325,6 +448,203 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun handleDeleteCustom(item: DhikrItem) {
+        if (DhikrAudioPlayer.currentlyPlayingId == item.id) {
+            DhikrAudioPlayer.stop()
+            adapter.setPlayingId(null)
+        }
+        customStore.deleteCustomItem(item.id)
+        val updatedSelection = prefs.selectedDhikrIds.toMutableSet().apply { remove(item.id) }
+        prefs.selectedDhikrIds = updatedSelection
+        refreshAdhkarList()
+        Toast.makeText(this, R.string.toast_custom_deleted, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun refreshAdhkarList() {
+        adapter.updateItems(prefs.getAllAvailableItems(), prefs.selectedDhikrIds)
+        updateSelectedCountUi()
+    }
+
+    private fun showNameImportedDhikrDialog(uri: Uri) {
+        val dialogBinding = DialogNameCustomDhikrBinding.inflate(layoutInflater)
+        val guessed = customStore.queryDisplayName(uri)
+        if (guessed.isNotBlank()) {
+            dialogBinding.etCustomName.setText(guessed)
+        }
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dialog_import_title)
+            .setView(dialogBinding.root)
+            .setPositiveButton(R.string.dialog_save, null)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val title = dialogBinding.etCustomName.text?.toString()?.trim().orEmpty()
+                if (title.isBlank()) {
+                    dialogBinding.tilCustomName.error = getString(R.string.error_empty_name)
+                    return@setOnClickListener
+                }
+                val saved = customStore.importFromUri(uri, title)
+                if (saved != null) {
+                    val sel = prefs.selectedDhikrIds.toMutableSet().apply { add(saved.id) }
+                    prefs.selectedDhikrIds = sel
+                    refreshAdhkarList()
+                    Toast.makeText(this, R.string.toast_custom_added, Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                } else {
+                    Toast.makeText(this, R.string.toast_custom_import_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showRecordDhikrDialog() {
+        val dialogBinding = DialogRecordDhikrBinding.inflate(layoutInflater)
+        val handler = Handler(Looper.getMainLooper())
+        var recorder: MediaRecorder? = null
+        var recordedFile: File? = null
+        var isRecording = false
+        var elapsedSeconds = 0
+        var savedSuccessfully = false
+
+        val ticker = object : Runnable {
+            override fun run() {
+                if (!isRecording) return
+                elapsedSeconds += 1
+                dialogBinding.tvRecordStatus.text = getString(R.string.record_status_recording, elapsedSeconds)
+                if (elapsedSeconds >= 20) {
+                    dialogBinding.btnRecordToggle.performClick()
+                } else {
+                    handler.postDelayed(this, 1000L)
+                }
+            }
+        }
+
+        fun releaseRecorder() {
+            handler.removeCallbacks(ticker)
+            recorder?.let { r ->
+                try {
+                    r.stop()
+                } catch (_: Exception) {
+                }
+                try {
+                    r.reset()
+                } catch (_: Exception) {
+                }
+                try {
+                    r.release()
+                } catch (_: Exception) {
+                }
+            }
+            recorder = null
+            isRecording = false
+        }
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dialog_record_title)
+            .setView(dialogBinding.root)
+            .setPositiveButton(R.string.dialog_save, null)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .create()
+
+        dialogBinding.btnRecordToggle.setOnClickListener {
+            if (!isRecording) {
+                DhikrAudioPlayer.stop()
+                recordedFile?.delete()
+                val target = customStore.createRecordingTargetFile()
+                try {
+                    val mr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        MediaRecorder(this)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        MediaRecorder()
+                    }
+                    mr.setAudioSource(MediaRecorder.AudioSource.MIC)
+                    mr.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                    mr.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                    mr.setAudioSamplingRate(44100)
+                    mr.setAudioEncodingBitRate(96000)
+                    mr.setOutputFile(target.absolutePath)
+                    mr.prepare()
+                    mr.start()
+
+                    recorder = mr
+                    recordedFile = target
+                    isRecording = true
+                    elapsedSeconds = 0
+                    dialogBinding.btnRecordToggle.setText(R.string.btn_stop_record)
+                    dialogBinding.btnRecordToggle.setIconResource(R.drawable.ic_stop)
+                    dialogBinding.btnRecordPreview.isEnabled = false
+                    dialogBinding.tvRecordStatus.text = getString(R.string.record_status_recording, 0)
+                    handler.postDelayed(ticker, 1000L)
+                } catch (_: Exception) {
+                    target.delete()
+                    releaseRecorder()
+                    Toast.makeText(this, R.string.toast_record_failed, Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                releaseRecorder()
+                dialogBinding.btnRecordToggle.setText(R.string.btn_start_record)
+                dialogBinding.btnRecordToggle.setIconResource(R.drawable.ic_mic)
+                val f = recordedFile
+                if (f != null && f.exists() && f.length() > 1200L) {
+                    dialogBinding.btnRecordPreview.isEnabled = true
+                    dialogBinding.tvRecordStatus.text = getString(R.string.record_status_done, elapsedSeconds.coerceAtLeast(1))
+                } else {
+                    f?.delete()
+                    recordedFile = null
+                    dialogBinding.btnRecordPreview.isEnabled = false
+                    dialogBinding.tvRecordStatus.setText(R.string.toast_record_too_short)
+                }
+            }
+        }
+
+        dialogBinding.btnRecordPreview.setOnClickListener {
+            val f = recordedFile ?: return@setOnClickListener
+            if (f.exists()) {
+                DhikrAudioPlayer.playFilePreview(this, f.absolutePath, prefs.volume)
+            }
+        }
+
+        dialog.setOnShowListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                if (isRecording) {
+                    dialogBinding.btnRecordToggle.performClick()
+                }
+                val title = dialogBinding.etRecordName.text?.toString()?.trim().orEmpty()
+                if (title.isBlank()) {
+                    dialogBinding.tilRecordName.error = getString(R.string.error_empty_name)
+                    return@setOnClickListener
+                }
+                val f = recordedFile
+                if (f == null || !f.exists() || f.length() < 1200L) {
+                    Toast.makeText(this, R.string.toast_record_too_short, Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                val saved = customStore.saveRecordedItem(title, f)
+                savedSuccessfully = true
+                val sel = prefs.selectedDhikrIds.toMutableSet().apply { add(saved.id) }
+                prefs.selectedDhikrIds = sel
+                refreshAdhkarList()
+                Toast.makeText(this, R.string.toast_custom_added, Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+        }
+
+        dialog.setOnDismissListener {
+            releaseRecorder()
+            DhikrAudioPlayer.stop()
+            if (!savedSuccessfully) {
+                recordedFile?.delete()
+            }
+        }
+
+        dialog.show()
+    }
+
     private fun applyNewInterval(minutes: Int) {
         val clamped = DhikrSelector.clampIntervalMinutes(minutes)
         prefs.intervalMinutes = clamped
@@ -364,7 +684,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog.setOnShowListener {
-            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val parsed = dialogBinding.etCustomMinutes.text?.toString()?.trim()?.toIntOrNull()
                 if (parsed == null || parsed < DhikrSelector.MIN_INTERVAL_MINUTES || parsed > DhikrSelector.MAX_INTERVAL_MINUTES) {
                     dialogBinding.tilCustomMinutes.error = getString(R.string.error_invalid_minutes)
@@ -388,6 +708,32 @@ class MainActivity : AppCompatActivity() {
         binding.tvNotificationDesc.setText(
             if (show) R.string.setting_notification_on_desc else R.string.setting_notification_off_desc
         )
+        suppressListeners = false
+    }
+
+    private fun updateFloatingUi() {
+        suppressListeners = true
+        val enabled = prefs.floatingEnabled && FloatingTasbihService.canDrawOverlays(this)
+        binding.switchFloatingCounter.isChecked = enabled
+
+        val countStr = FloatingTasbihMath.formatEnglishCount(prefs.floatingCount)
+        binding.tvFloatingCountBadge.text = "$countStr / ${FloatingTasbihMath.MAX_COUNT}"
+
+        val dp = prefs.floatingDiameterDp
+        val snappedDp = ((dp / 2) * 2).coerceIn(
+            FloatingTasbihMath.MIN_DIAMETER_DP,
+            FloatingTasbihMath.MAX_DIAMETER_DP
+        )
+        binding.sliderFloatingDiameter.value = snappedDp.toFloat()
+        binding.tvFloatingDiameterValue.text = String.format(Locale.US, "%d dp", snappedDp)
+
+        val opacity = prefs.floatingOpacityPercent
+        val snappedOpacity = (((opacity + 2) / 5) * 5).coerceIn(
+            FloatingTasbihMath.MIN_OPACITY_PERCENT,
+            FloatingTasbihMath.MAX_OPACITY_PERCENT
+        )
+        binding.sliderFloatingOpacity.value = snappedOpacity.toFloat()
+        binding.tvFloatingOpacityValue.text = String.format(Locale.US, "%d%%", snappedOpacity)
         suppressListeners = false
     }
 
@@ -430,6 +776,26 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
         return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun openOverlayPermissionSettings() {
+        Toast.makeText(this, R.string.floating_permission_toast, Toast.LENGTH_LONG).show()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+            } catch (_: Exception) {
+                try {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.parse("package:$packageName")
+                    })
+                } catch (_: Exception) {
+                }
+            }
+        }
     }
 
     private fun openExactAlarmSettings() {
