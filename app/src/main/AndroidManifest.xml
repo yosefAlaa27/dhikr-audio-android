@@ -22,8 +22,18 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    <!-- Optional: only requested if the user taps "تسجيل ذكر بصوتك" -->
+    <!-- Optional: only requested if the user records a custom Dhikr or uses Voice Recognition -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Required on Android 11+ (API 30+) for SpeechRecognizer and TextToSpeech queries -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"

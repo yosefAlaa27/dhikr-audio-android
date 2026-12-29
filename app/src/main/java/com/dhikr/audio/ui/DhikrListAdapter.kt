@@ -6,27 +6,52 @@ import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.dhikr.audio.R
+import com.dhikr.audio.audio.PlaybackSpeed
 import com.dhikr.audio.data.DhikrItem
 import com.dhikr.audio.databinding.ItemDhikrBinding
 
 class DhikrListAdapter(
     private var items: List<DhikrItem>,
     private var selectedIds: Set<String>,
+    private var globalSpeed: Float,
+    private var speedOverrides: Map<String, Float>,
+    private var voiceCounts: Map<String, Int>,
     private val onToggleItem: (DhikrItem, Boolean) -> Unit,
     private val onPreviewClick: (DhikrItem) -> Unit,
+    private val onSpeedClick: (DhikrItem) -> Unit,
     private val onDeleteCustom: (DhikrItem) -> Unit
 ) : RecyclerView.Adapter<DhikrListAdapter.DhikrViewHolder>() {
 
     private var playingId: String? = null
 
-    fun updateItems(newItems: List<DhikrItem>, newSelectedIds: Set<String>) {
+    fun updateState(
+        newItems: List<DhikrItem>,
+        newSelectedIds: Set<String>,
+        newGlobalSpeed: Float,
+        newSpeedOverrides: Map<String, Float>,
+        newVoiceCounts: Map<String, Int>
+    ) {
         items = newItems
         selectedIds = newSelectedIds
+        globalSpeed = newGlobalSpeed
+        speedOverrides = newSpeedOverrides
+        voiceCounts = newVoiceCounts
         notifyDataSetChanged()
     }
 
     fun updateSelection(newSelectedIds: Set<String>) {
         selectedIds = newSelectedIds
+        notifyDataSetChanged()
+    }
+
+    fun updateSpeeds(newGlobalSpeed: Float, newSpeedOverrides: Map<String, Float>) {
+        globalSpeed = newGlobalSpeed
+        speedOverrides = newSpeedOverrides
+        notifyDataSetChanged()
+    }
+
+    fun updateVoiceCounts(newVoiceCounts: Map<String, Int>) {
+        voiceCounts = newVoiceCounts
         notifyDataSetChanged()
     }
 
@@ -54,7 +79,13 @@ class DhikrListAdapter(
         fun bind(item: DhikrItem) {
             val ctx = binding.root.context
             binding.tvDhikrTitle.text = item.title
-            binding.tvDhikrSubtitle.text = item.subtitle
+
+            val spokenCount = voiceCounts[item.id] ?: 0
+            binding.tvDhikrSubtitle.text = if (spokenCount > 0) {
+                item.subtitle + ctx.getString(R.string.voice_item_spoken_suffix, spokenCount)
+            } else {
+                item.subtitle
+            }
 
             val isChecked = item.id in selectedIds
             binding.checkboxDhikr.setOnCheckedChangeListener(null)
@@ -65,6 +96,33 @@ class DhikrListAdapter(
 
             binding.root.setOnClickListener {
                 onToggleItem(item, !isChecked)
+            }
+
+            // Per-item speed badge
+            val overrideSpeed = speedOverrides[item.id]
+            val effectiveSpeed = overrideSpeed ?: globalSpeed
+            binding.tvItemSpeed.text = PlaybackSpeed.formatLabel(effectiveSpeed)
+            if (overrideSpeed != null) {
+                binding.btnItemSpeedCard.setCardBackgroundColor(
+                    ContextCompat.getColor(ctx, R.color.brand_primary_container)
+                )
+                binding.btnItemSpeedCard.strokeColor =
+                    ContextCompat.getColor(ctx, R.color.brand_primary)
+                binding.tvItemSpeed.setTextColor(
+                    ContextCompat.getColor(ctx, R.color.brand_on_primary_container)
+                )
+            } else {
+                binding.btnItemSpeedCard.setCardBackgroundColor(
+                    ContextCompat.getColor(ctx, R.color.app_background)
+                )
+                binding.btnItemSpeedCard.strokeColor =
+                    ContextCompat.getColor(ctx, R.color.card_stroke)
+                binding.tvItemSpeed.setTextColor(
+                    ContextCompat.getColor(ctx, R.color.text_secondary)
+                )
+            }
+            binding.btnItemSpeedCard.setOnClickListener {
+                onSpeedClick(item)
             }
 
             if (item.isCustom) {

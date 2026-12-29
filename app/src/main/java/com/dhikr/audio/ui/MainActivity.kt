@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,6 +28,7 @@ import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.dhikr.audio.R
 import com.dhikr.audio.audio.DhikrAudioPlayer
+import com.dhikr.audio.audio.PlaybackSpeed
 import com.dhikr.audio.data.CustomDhikrStore
 import com.dhikr.audio.data.DhikrItem
 import com.dhikr.audio.data.DhikrPrefs
@@ -40,22 +42,29 @@ import com.dhikr.audio.notification.DhikrNotifier
 import com.dhikr.audio.overlay.FloatingTasbihMath
 import com.dhikr.audio.overlay.FloatingTasbihService
 import com.dhikr.audio.scheduler.DhikrScheduler
+import com.dhikr.audio.voice.DhikrVoiceMatcher
+import com.dhikr.audio.voice.VoiceDhikrRecognizer
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
+
+    private enum class PendingMicAction { NONE, RECORD_CUSTOM, VOICE_RECOGNIZE }
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: DhikrPrefs
     private lateinit var customStore: CustomDhikrStore
     private lateinit var adapter: DhikrListAdapter
+    private lateinit var voiceRecognizer: VoiceDhikrRecognizer
 
     private var suppressListeners = false
     private var awaitingOverlayPermission = false
+    private var pendingMicAction = PendingMicAction.NONE
 
     private val presetIntervals = mapOf(
         R.id.chip1m to 1,
@@ -65,6 +74,14 @@ class MainActivity : AppCompatActivity() {
         R.id.chip30m to 30,
         R.id.chip60m to 60,
         R.id.chip120m to 120
+    )
+
+    private val globalSpeedChips = mapOf(
+        R.id.chipSpeed100 to 1.0f,
+        R.id.chipSpeed125 to 1.25f,
+        R.id.chipSpeed150 to 1.5f,
+        R.id.chipSpeed175 to 1.75f,
+        R.id.chipSpeed200 to 2.0f
     )
 
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -88,10 +105,21 @@ class MainActivity : AppCompatActivity() {
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        val action = pendingMicAction
+        pendingMicAction = PendingMicAction.NONE
         if (granted) {
-            showRecordDhikrDialog()
+            when (action) {
+                PendingMicAction.RECORD_CUSTOM -> showRecordDhikrDialog()
+                PendingMicAction.VOICE_RECOGNIZE -> startVoiceRecognition()
+                PendingMicAction.NONE -> {}
+            }
         } else {
-            Toast.makeText(this, R.string.toast_mic_permission_denied, Toast.LENGTH_LONG).show()
+            val msgRes = if (action == PendingMicAction.VOICE_RECOGNIZE) {
+                R.string.toast_voice_mic_required
+            } else {
+                R.string.toast_mic_permission_denied
+            }
+            Toast.makeText(this, msgRes, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -121,6 +149,7 @@ class MainActivity : AppCompatActivity() {
         customStore = CustomDhikrStore(this)
 
         applyEdgeToEdgeInsets()
+        setupVoiceRecognizer()
         setupAdhkarList()
         bindUiFromPrefs()
         setupListeners()
@@ -160,8 +189,16 @@ class MainActivity : AppCompatActivity() {
 
         updateScheduleStatusUi()
         updateFloatingUi()
+        updateVoiceSummaryUi()
         updateReliabilityCard()
         adapter.setPlayingId(DhikrAudioPlayer.currentlyPlayingId)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (voiceRecognizer.isListening) {
+            voiceRecognizer.stop()
+        }
     }
 
     override fun onStop() {
@@ -170,6 +207,11 @@ class MainActivity : AppCompatActivity() {
             unregisterReceiver(liveStateReceiver)
         } catch (_: IllegalArgumentException) {
         }
+    }
+
+    override fun onDestroy() {
+        voiceRecognizer.stop()
+        super.onDestroy()
     }
 
     private fun applyEdgeToEdgeInsets() {
@@ -188,12 +230,87 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupVoiceRecognizer() {
+        voiceRecognizer = VoiceDhikrRecognizer(
+            context = this,
+            onListeningChanged = { listening ->
+                if (listening) {
+                    binding.btnVoiceListenToggle.setText(R.string.btn_voice_stop)
+                    binding.btnVoiceListenToggle.setIconResource(R.drawable.ic_stop)
+                    binding.btnVoiceListenToggle.setBackgroundColor(
+                        ContextCompat.getColor(this, R.color.danger_icon)
+                    )
+                    binding.tvVoiceLiveStatus.setText(R.string.voice_status_listening)
+                } else {
+                    binding.btnVoiceListenToggle.setText(R.string.btn_voice_start)
+                    binding.btnVoiceListenToggle.setIconResource(R.drawable.ic_mic)
+                    binding.btnVoiceListenToggle.setBackgroundColor(
+                        ContextCompat.getColor(this, R.color.brand_primary)
+                    )
+                    binding.tvVoiceLiveStatus.setText(R.string.voice_status_idle)
+                }
+            },
+            onPartialTranscript = { partial ->
+                binding.tvVoiceLiveStatus.text = getString(R.string.voice_heard_prefix, partial)
+            },
+            onFinalHypotheses = { hypotheses ->
+                val topHeard = hypotheses.firstOrNull().orEmpty()
+                if (topHeard.isNotBlank()) {
+                    binding.tvVoiceLiveStatus.text = getString(R.string.voice_heard_prefix, topHeard)
+                }
+                val matches = DhikrVoiceMatcher.matchHypotheses(
+                    hypotheses = hypotheses,
+                    availableItems = prefs.getAllAvailableItems()
+                )
+                if (matches.isNotEmpty()) {
+                    var totalAdded = 0
+                    for (match in matches) {
+                        prefs.incrementVoiceCount(match.dhikrId, match.count)
+                        totalAdded += match.count
+                    }
+
+                    val primary = matches.first()
+                    val displayTitle = if (matches.size == 1) {
+                        primary.title
+                    } else {
+                        matches.joinToString(" • ") { it.title }
+                    }
+                    binding.tvVoiceLastMatched.visibility = View.VISIBLE
+                    binding.tvVoiceLastMatched.text =
+                        getString(R.string.voice_matched_prefix, displayTitle, totalAdded)
+                    binding.root.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+
+                    if (prefs.voiceSyncFloatingCounter) {
+                        var current = prefs.floatingCount
+                        repeat(totalAdded) {
+                            current = FloatingTasbihMath.increment(current)
+                        }
+                        prefs.floatingCount = current
+                        updateFloatingUi()
+                        FloatingTasbihService.updateIfRunning(this)
+                    }
+
+                    val counts = prefs.getVoiceCountsMap()
+                    adapter.updateVoiceCounts(counts)
+                    updateVoiceSummaryUi()
+                }
+            },
+            onErrorMessage = { message ->
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+        )
+    }
+
     private fun setupAdhkarList() {
         adapter = DhikrListAdapter(
             items = prefs.getAllAvailableItems(),
             selectedIds = prefs.selectedDhikrIds,
+            globalSpeed = prefs.playbackSpeed,
+            speedOverrides = prefs.getAllSpeedOverrides(),
+            voiceCounts = prefs.getVoiceCountsMap(),
             onToggleItem = { item, checked -> handleDhikrToggle(item, checked) },
             onPreviewClick = { item -> handlePreviewClick(item) },
+            onSpeedClick = { item -> showItemSpeedPickerDialog(item) },
             onDeleteCustom = { item -> handleDeleteCustom(item) }
         )
         binding.recyclerAdhkar.layoutManager = LinearLayoutManager(this)
@@ -208,11 +325,14 @@ class MainActivity : AppCompatActivity() {
 
         binding.switchMasterEnable.isChecked = prefs.isEnabled
         binding.switchRespectSilent.isChecked = prefs.respectSilentMode
+        binding.switchVoiceSyncFloating.isChecked = prefs.voiceSyncFloatingCounter
 
         val volumePercent = (prefs.volume * 100f).roundToInt().coerceIn(10, 100)
         val snappedVolume = ((volumePercent + 2) / 5) * 5
         binding.sliderVolume.value = snappedVolume.coerceIn(10, 100).toFloat()
         binding.tvVolumeValue.text = "${snappedVolume.coerceIn(10, 100)}%"
+
+        selectGlobalSpeedChip(prefs.playbackSpeed)
 
         when (prefs.selectionMode) {
             SelectionMode.SEQUENTIAL -> binding.chipModeSequential.isChecked = true
@@ -223,6 +343,7 @@ class MainActivity : AppCompatActivity() {
         updateNotificationUi()
         updateScheduleStatusUi()
         updateFloatingUi()
+        updateVoiceSummaryUi()
         updateSelectedCountUi()
 
         suppressListeners = false
@@ -248,6 +369,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnTestNow.setOnClickListener {
+            if (voiceRecognizer.isListening) {
+                voiceRecognizer.stop()
+            }
             val item = prefs.pickAndAdvanceNextItem()
             if (prefs.showNotification) {
                 DhikrNotifier.showDhikrNotification(this, item)
@@ -258,7 +382,8 @@ class MainActivity : AppCompatActivity() {
                 item = item,
                 volume = prefs.volume,
                 checkEnvironment = false,
-                respectSilentMode = false
+                respectSilentMode = false,
+                speed = prefs.getEffectiveSpeed(item.id)
             ) {
                 adapter.setPlayingId(DhikrAudioPlayer.currentlyPlayingId)
             }
@@ -315,6 +440,14 @@ class MainActivity : AppCompatActivity() {
             if (fromUser) {
                 prefs.volume = pct / 100f
             }
+        }
+
+        binding.chipGroupSpeed.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (suppressListeners || checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
+            val chosen = globalSpeedChips[checkedIds.first()] ?: PlaybackSpeed.DEFAULT_SPEED
+            prefs.playbackSpeed = chosen
+            binding.tvSpeedValue.text = PlaybackSpeed.formatLabel(chosen)
+            adapter.updateSpeeds(chosen, prefs.getAllSpeedOverrides())
         }
 
         binding.chipGroupMode.setOnCheckedStateChangeListener { _, checkedIds ->
@@ -378,6 +511,35 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.floating_count_reset_toast, Toast.LENGTH_SHORT).show()
         }
 
+        // --- Voice Dhikr Recognition listeners ---
+        binding.btnVoiceListenToggle.setOnClickListener {
+            if (voiceRecognizer.isListening) {
+                voiceRecognizer.stop()
+            } else {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    startVoiceRecognition()
+                } else {
+                    pendingMicAction = PendingMicAction.VOICE_RECOGNIZE
+                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }
+        }
+
+        binding.switchVoiceSyncFloating.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressListeners) return@setOnCheckedChangeListener
+            prefs.voiceSyncFloatingCounter = isChecked
+        }
+
+        binding.btnResetVoiceCounts.setOnClickListener {
+            prefs.resetVoiceCounts()
+            binding.tvVoiceLastMatched.visibility = View.GONE
+            adapter.updateVoiceCounts(emptyMap())
+            updateVoiceSummaryUi()
+            Toast.makeText(this, R.string.voice_reset_toast, Toast.LENGTH_SHORT).show()
+        }
+
         // --- Adhkar list & custom audio ---
         binding.btnSelectAll.setOnClickListener {
             val allIds = prefs.getAllAvailableItems().map { it.id }.toSet()
@@ -387,6 +549,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnImportAudio.setOnClickListener {
+            if (voiceRecognizer.isListening) {
+                voiceRecognizer.stop()
+            }
             try {
                 importAudioLauncher.launch(arrayOf("audio/*"))
             } catch (_: Exception) {
@@ -395,13 +560,24 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnRecordDhikr.setOnClickListener {
+            if (voiceRecognizer.isListening) {
+                voiceRecognizer.stop()
+            }
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
             ) {
                 showRecordDhikrDialog()
             } else {
+                pendingMicAction = PendingMicAction.RECORD_CUSTOM
                 micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
+        }
+
+        binding.btnAddWritten.setOnClickListener {
+            if (voiceRecognizer.isListening) {
+                voiceRecognizer.stop()
+            }
+            showAddWrittenDhikrDialog()
         }
 
         binding.btnGrantExactAlarm.setOnClickListener {
@@ -411,6 +587,65 @@ class MainActivity : AppCompatActivity() {
         binding.btnIgnoreBattery.setOnClickListener {
             requestBatteryOptimizationExemption()
         }
+    }
+
+    private fun startVoiceRecognition() {
+        DhikrAudioPlayer.stop()
+        adapter.setPlayingId(null)
+        voiceRecognizer.start()
+    }
+
+    private fun selectGlobalSpeedChip(speed: Float) {
+        val snapped = PlaybackSpeed.snapToNearestPreset(speed)
+        val chipId = globalSpeedChips.entries.firstOrNull { abs(it.value - snapped) < 0.01f }?.key
+            ?: R.id.chipSpeed100
+        binding.chipGroupSpeed.check(chipId)
+        binding.tvSpeedValue.text = PlaybackSpeed.formatLabel(snapped)
+    }
+
+    private fun showItemSpeedPickerDialog(item: DhikrItem) {
+        val globalLabel = PlaybackSpeed.formatLabel(prefs.playbackSpeed)
+        val labels = arrayOf(
+            getString(R.string.speed_default_option, globalLabel),
+            getString(R.string.speed_100),
+            getString(R.string.speed_125),
+            getString(R.string.speed_150),
+            getString(R.string.speed_175),
+            getString(R.string.speed_200)
+        )
+        val currentOverride = prefs.getCustomSpeedOverride(item.id)
+        val checkedIndex = if (currentOverride == null) {
+            0
+        } else {
+            val snapped = PlaybackSpeed.snapToNearestPreset(currentOverride)
+            val presetIdx = PlaybackSpeed.PRESETS.indexOfFirst { abs(it - snapped) < 0.01f }
+            if (presetIdx >= 0) presetIdx + 1 else 0
+        }
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.dialog_item_speed_title, item.title))
+            .setSingleChoiceItems(labels, checkedIndex) { dialog, which ->
+                if (which == 0) {
+                    prefs.setCustomSpeedOverride(item.id, null)
+                    Toast.makeText(
+                        this,
+                        getString(R.string.toast_speed_updated, globalLabel),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    val chosen = PlaybackSpeed.PRESETS[which - 1]
+                    prefs.setCustomSpeedOverride(item.id, chosen)
+                    Toast.makeText(
+                        this,
+                        getString(R.string.toast_speed_updated, PlaybackSpeed.formatLabel(chosen)),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                adapter.updateSpeeds(prefs.playbackSpeed, prefs.getAllSpeedOverrides())
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
     }
 
     private fun handleDhikrToggle(item: DhikrItem, shouldSelect: Boolean) {
@@ -431,6 +666,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handlePreviewClick(item: DhikrItem) {
+        if (voiceRecognizer.isListening) {
+            voiceRecognizer.stop()
+        }
         if (DhikrAudioPlayer.currentlyPlayingId == item.id) {
             DhikrAudioPlayer.stop()
             adapter.setPlayingId(null)
@@ -442,7 +680,8 @@ class MainActivity : AppCompatActivity() {
             item = item,
             volume = prefs.volume,
             checkEnvironment = false,
-            respectSilentMode = false
+            respectSilentMode = false,
+            speed = prefs.getEffectiveSpeed(item.id)
         ) {
             adapter.setPlayingId(DhikrAudioPlayer.currentlyPlayingId)
         }
@@ -454,6 +693,7 @@ class MainActivity : AppCompatActivity() {
             adapter.setPlayingId(null)
         }
         customStore.deleteCustomItem(item.id)
+        prefs.setCustomSpeedOverride(item.id, null)
         val updatedSelection = prefs.selectedDhikrIds.toMutableSet().apply { remove(item.id) }
         prefs.selectedDhikrIds = updatedSelection
         refreshAdhkarList()
@@ -461,8 +701,59 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshAdhkarList() {
-        adapter.updateItems(prefs.getAllAvailableItems(), prefs.selectedDhikrIds)
+        adapter.updateState(
+            newItems = prefs.getAllAvailableItems(),
+            newSelectedIds = prefs.selectedDhikrIds,
+            newGlobalSpeed = prefs.playbackSpeed,
+            newSpeedOverrides = prefs.getAllSpeedOverrides(),
+            newVoiceCounts = prefs.getVoiceCountsMap()
+        )
         updateSelectedCountUi()
+    }
+
+    private fun showAddWrittenDhikrDialog() {
+        val dialogBinding = DialogNameCustomDhikrBinding.inflate(layoutInflater)
+        dialogBinding.tilCustomName.hint = getString(R.string.dialog_written_hint)
+
+        val speedMap = mapOf(
+            R.id.chipCustomSpeed100 to 1.0f,
+            R.id.chipCustomSpeed125 to 1.25f,
+            R.id.chipCustomSpeed150 to 1.5f,
+            R.id.chipCustomSpeed175 to 1.75f,
+            R.id.chipCustomSpeed200 to 2.0f
+        )
+        val defaultSnapped = PlaybackSpeed.snapToNearestPreset(prefs.playbackSpeed)
+        val initialChip = speedMap.entries.firstOrNull { abs(it.value - defaultSnapped) < 0.01f }?.key
+            ?: R.id.chipCustomSpeed100
+        dialogBinding.chipGroupCustomSpeed.check(initialChip)
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dialog_written_title)
+            .setView(dialogBinding.root)
+            .setPositiveButton(R.string.dialog_save, null)
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val text = dialogBinding.etCustomName.text?.toString()?.trim().orEmpty()
+                if (text.isBlank()) {
+                    dialogBinding.tilCustomName.error = getString(R.string.error_empty_name)
+                    return@setOnClickListener
+                }
+                val saved = customStore.saveWrittenItem(text)
+                val chosenSpeed = speedMap[dialogBinding.chipGroupCustomSpeed.checkedChipId]
+                if (chosenSpeed != null && abs(chosenSpeed - prefs.playbackSpeed) > 0.01f) {
+                    prefs.setCustomSpeedOverride(saved.id, chosenSpeed)
+                }
+                val sel = prefs.selectedDhikrIds.toMutableSet().apply { add(saved.id) }
+                prefs.selectedDhikrIds = sel
+                refreshAdhkarList()
+                Toast.makeText(this, R.string.toast_custom_added, Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
 
     private fun showNameImportedDhikrDialog(uri: Uri) {
@@ -471,6 +762,18 @@ class MainActivity : AppCompatActivity() {
         if (guessed.isNotBlank()) {
             dialogBinding.etCustomName.setText(guessed)
         }
+
+        val speedMap = mapOf(
+            R.id.chipCustomSpeed100 to 1.0f,
+            R.id.chipCustomSpeed125 to 1.25f,
+            R.id.chipCustomSpeed150 to 1.5f,
+            R.id.chipCustomSpeed175 to 1.75f,
+            R.id.chipCustomSpeed200 to 2.0f
+        )
+        val defaultSnapped = PlaybackSpeed.snapToNearestPreset(prefs.playbackSpeed)
+        val initialChip = speedMap.entries.firstOrNull { abs(it.value - defaultSnapped) < 0.01f }?.key
+            ?: R.id.chipCustomSpeed100
+        dialogBinding.chipGroupCustomSpeed.check(initialChip)
 
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.dialog_import_title)
@@ -488,6 +791,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 val saved = customStore.importFromUri(uri, title)
                 if (saved != null) {
+                    val chosenSpeed = speedMap[dialogBinding.chipGroupCustomSpeed.checkedChipId]
+                    if (chosenSpeed != null && abs(chosenSpeed - prefs.playbackSpeed) > 0.01f) {
+                        prefs.setCustomSpeedOverride(saved.id, chosenSpeed)
+                    }
                     val sel = prefs.selectedDhikrIds.toMutableSet().apply { add(saved.id) }
                     prefs.selectedDhikrIds = sel
                     refreshAdhkarList()
@@ -509,6 +816,21 @@ class MainActivity : AppCompatActivity() {
         var isRecording = false
         var elapsedSeconds = 0
         var savedSuccessfully = false
+
+        val recSpeedMap = mapOf(
+            R.id.chipRecSpeed100 to 1.0f,
+            R.id.chipRecSpeed125 to 1.25f,
+            R.id.chipRecSpeed150 to 1.5f,
+            R.id.chipRecSpeed175 to 1.75f,
+            R.id.chipRecSpeed200 to 2.0f
+        )
+        val defaultSnapped = PlaybackSpeed.snapToNearestPreset(prefs.playbackSpeed)
+        val initialChip = recSpeedMap.entries.firstOrNull { abs(it.value - defaultSnapped) < 0.01f }?.key
+            ?: R.id.chipRecSpeed100
+        dialogBinding.chipGroupRecordSpeed.check(initialChip)
+
+        fun selectedRecordSpeed(): Float =
+            recSpeedMap[dialogBinding.chipGroupRecordSpeed.checkedChipId] ?: prefs.playbackSpeed
 
         val ticker = object : Runnable {
             override fun run() {
@@ -605,7 +927,7 @@ class MainActivity : AppCompatActivity() {
         dialogBinding.btnRecordPreview.setOnClickListener {
             val f = recordedFile ?: return@setOnClickListener
             if (f.exists()) {
-                DhikrAudioPlayer.playFilePreview(this, f.absolutePath, prefs.volume)
+                DhikrAudioPlayer.playFilePreview(this, f.absolutePath, prefs.volume, selectedRecordSpeed())
             }
         }
 
@@ -625,6 +947,10 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 val saved = customStore.saveRecordedItem(title, f)
+                val chosenSpeed = selectedRecordSpeed()
+                if (abs(chosenSpeed - prefs.playbackSpeed) > 0.01f) {
+                    prefs.setCustomSpeedOverride(saved.id, chosenSpeed)
+                }
                 savedSuccessfully = true
                 val sel = prefs.selectedDhikrIds.toMutableSet().apply { add(saved.id) }
                 prefs.selectedDhikrIds = sel
@@ -735,6 +1061,35 @@ class MainActivity : AppCompatActivity() {
         binding.sliderFloatingOpacity.value = snappedOpacity.toFloat()
         binding.tvFloatingOpacityValue.text = String.format(Locale.US, "%d%%", snappedOpacity)
         suppressListeners = false
+    }
+
+    private fun updateVoiceSummaryUi() {
+        val counts = prefs.getVoiceCountsMap()
+        val total = counts.values.sum()
+        binding.tvVoiceTotalBadge.text = getString(R.string.voice_total_badge, total)
+
+        if (counts.isEmpty()) {
+            binding.tvVoiceSummary.visibility = View.GONE
+            return
+        }
+
+        val itemsById = prefs.getAllAvailableItems().associateBy { it.id }
+        val topSummary = counts.entries
+            .sortedByDescending { it.value }
+            .take(4)
+            .mapNotNull { (id, cnt) ->
+                val title = itemsById[id]?.title ?: return@mapNotNull null
+                val shortTitle = if (title.length > 26) title.take(26) + "…" else title
+                "$shortTitle ($cnt)"
+            }
+            .joinToString(" • ")
+
+        if (topSummary.isNotBlank()) {
+            binding.tvVoiceSummary.visibility = View.VISIBLE
+            binding.tvVoiceSummary.text = topSummary
+        } else {
+            binding.tvVoiceSummary.visibility = View.GONE
+        }
     }
 
     private fun updateScheduleStatusUi() {

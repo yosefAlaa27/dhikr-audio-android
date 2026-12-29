@@ -1,8 +1,11 @@
 package com.dhikr.audio
 
+import com.dhikr.audio.audio.PlaybackSpeed
+import com.dhikr.audio.data.DhikrItem
 import com.dhikr.audio.data.DhikrSelector
 import com.dhikr.audio.data.SelectionMode
 import com.dhikr.audio.overlay.FloatingTasbihMath
+import com.dhikr.audio.voice.DhikrVoiceMatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -10,6 +13,26 @@ import org.junit.Test
 import java.util.Locale
 
 class DhikrSelectorTest {
+
+    private val sampleItems = listOf(
+        DhikrItem("astaghfirullah", "أستغفر الله وأتوب إليه", "الاستغفار"),
+        DhikrItem("allahu_akbar", "الله أكبر", "التكبير"),
+        DhikrItem("salawat", "اللهم صلِّ وسلم على نبينا محمد", "الصلاة على النبي"),
+        DhikrItem("subhanallah", "سبحان الله", "التسبيح"),
+        DhikrItem("alhamdulillah", "الحمد لله", "التحميد"),
+        DhikrItem("la_ilaha_illa_allah", "لا إله إلا الله", "التهليل"),
+        DhikrItem("subhanallah_wabihamdihi", "سبحان الله وبحمده، سبحان الله العظيم", "كلمتان"),
+        DhikrItem("subhanallah_short", "سبحان الله وبحمده", "التسبيح والتحميد"),
+        DhikrItem("hawqala", "لا حول ولا قوة إلا بالله", "الحوقلة"),
+        DhikrItem("baqiyat", "سبحان الله، والحمد لله، ولا إله إلا الله، والله أكبر، ولا حول ولا قوة إلا بالله", "الباقيات"),
+        DhikrItem(
+            id = "custom_1",
+            title = "اللهم اشفني وعافني وارزقني",
+            subtitle = "دعاء مخصص",
+            rawResId = null,
+            customFilePath = "/tmp/custom.m4a"
+        )
+    )
 
     @Test
     fun clampIntervalMinutes_enforcesBounds() {
@@ -99,7 +122,6 @@ class DhikrSelectorTest {
         assertEquals(55, FloatingTasbihMath.clampOpacityPercent(55))
         assertEquals(90, FloatingTasbihMath.clampOpacityPercent(100))
 
-        // 4-digit count gets smaller text than 1-digit count at same diameter
         assertTrue(
             FloatingTasbihMath.textSizeSpFor(32, 9999) < FloatingTasbihMath.textSizeSpFor(32, 5)
         )
@@ -116,5 +138,73 @@ class DhikrSelectorTest {
             FloatingTasbihMath.DockSide.NONE,
             FloatingTasbihMath.detectWallDock(xPx = 450, bubbleWidthPx = 120, screenWidthPx = 1080, thresholdPx = 30)
         )
+    }
+
+    @Test
+    fun playbackSpeed_clampsSnapsAndFormatsFrom1xTo2x() {
+        assertEquals(1.0f, PlaybackSpeed.clamp(0.2f), 0.001f)
+        assertEquals(1.25f, PlaybackSpeed.clamp(1.25f), 0.001f)
+        assertEquals(2.0f, PlaybackSpeed.clamp(3.5f), 0.001f)
+
+        assertEquals(1.25f, PlaybackSpeed.snapToNearestPreset(1.22f), 0.001f)
+        assertEquals(1.75f, PlaybackSpeed.snapToNearestPreset(1.78f), 0.001f)
+
+        assertEquals("1x", PlaybackSpeed.formatLabel(1.0f))
+        assertEquals("1.25x", PlaybackSpeed.formatLabel(1.25f))
+        assertEquals("1.5x", PlaybackSpeed.formatLabel(1.5f))
+        assertEquals("1.75x", PlaybackSpeed.formatLabel(1.75f))
+        assertEquals("2x", PlaybackSpeed.formatLabel(2.0f))
+
+        assertEquals(1.25f, PlaybackSpeed.nextPreset(1.0f), 0.001f)
+        assertEquals(1.0f, PlaybackSpeed.nextPreset(2.0f), 0.001f)
+    }
+
+    @Test
+    fun voiceMatcher_recognizesNormalizedArabicAndMultipleRepetitions() {
+        val repeated = DhikrVoiceMatcher.matchText("سبحان الله سبحان الله سبحان الله", sampleItems)
+        assertEquals(1, repeated.size)
+        assertEquals("subhanallah", repeated[0].dhikrId)
+        assertEquals(3, repeated[0].count)
+
+        val collapsedAsr = DhikrVoiceMatcher.matchText("الحمدلله استغفرالله", sampleItems)
+        assertEquals(2, collapsedAsr.size)
+        assertTrue(collapsedAsr.any { it.dhikrId == "alhamdulillah" && it.count == 1 })
+        assertTrue(collapsedAsr.any { it.dhikrId == "astaghfirullah" && it.count == 1 })
+
+        val salawat = DhikrVoiceMatcher.matchText("اللهم صلي وسلم على سيدنا محمد", sampleItems)
+        assertEquals(1, salawat.size)
+        assertEquals("salawat", salawat[0].dhikrId)
+    }
+
+    @Test
+    fun voiceMatcher_prefersLongerSpecificPhraseWithoutDoubleCounting() {
+        val longSubhan = DhikrVoiceMatcher.matchText(
+            "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ سُبْحَانَ اللَّهِ الْعَظِيمِ",
+            sampleItems
+        )
+        assertEquals(1, longSubhan.size)
+        assertEquals("subhanallah_wabihamdihi", longSubhan[0].dhikrId)
+        assertEquals(1, longSubhan[0].count)
+
+        val baqiyat = DhikrVoiceMatcher.matchText(
+            "سبحان الله والحمد لله ولا إله إلا الله والله أكبر ولا حول ولا قوة إلا بالله",
+            sampleItems
+        )
+        assertEquals(1, baqiyat.size)
+        assertEquals("baqiyat", baqiyat[0].dhikrId)
+    }
+
+    @Test
+    fun voiceMatcher_recognizesUserCustomDhikrAndHypotheses() {
+        val customMatch = DhikrVoiceMatcher.matchText("اللهم اشفني وعافني وارزقني", sampleItems)
+        assertEquals(1, customMatch.size)
+        assertEquals("custom_1", customMatch[0].dhikrId)
+
+        val hypothesisMatch = DhikrVoiceMatcher.matchHypotheses(
+            listOf("كلام غير مفهوم", "لا حول ولا قوة إلا بالله"),
+            sampleItems
+        )
+        assertEquals(1, hypothesisMatch.size)
+        assertEquals("hawqala", hypothesisMatch[0].dhikrId)
     }
 }

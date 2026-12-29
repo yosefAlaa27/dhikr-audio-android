@@ -30,15 +30,19 @@ class CustomDhikrStore(context: Context) {
                 val id = obj.optString("id")
                 val title = obj.optString("title")
                 val path = obj.optString("path")
+                val written = obj.optString("writtenText", "")
                 val subtitle = obj.optString("subtitle", "ذكر مخصص")
-                if (id.isNotBlank() && title.isNotBlank() && path.isNotBlank() && File(path).exists()) {
+                val hasAudioFile = path.isNotBlank() && File(path).exists()
+                val hasWritten = written.isNotBlank()
+                if (id.isNotBlank() && title.isNotBlank() && (hasAudioFile || hasWritten)) {
                     result.add(
                         DhikrItem(
                             id = id,
                             title = title,
                             subtitle = subtitle,
                             rawResId = null,
-                            customFilePath = path,
+                            customFilePath = if (hasAudioFile) path else null,
+                            writtenText = if (hasWritten) written else null,
                             defaultSelected = false
                         )
                     )
@@ -104,6 +108,23 @@ class CustomDhikrStore(context: Context) {
         }
     }
 
+    fun saveWrittenItem(text: String): DhikrItem {
+        val clean = text.trim()
+        val id = "written_${System.currentTimeMillis()}"
+        val item = DhikrItem(
+            id = id,
+            title = clean,
+            subtitle = "ذكر / دعاء مكتوب",
+            rawResId = null,
+            customFilePath = null,
+            writtenText = clean,
+            defaultSelected = false
+        )
+        val updated = listOf(item) + getCustomItems()
+        persist(updated)
+        return item
+    }
+
     fun deleteCustomItem(id: String): Boolean {
         val current = getCustomItems()
         val target = current.firstOrNull { it.id == id } ?: return false
@@ -150,6 +171,7 @@ class CustomDhikrStore(context: Context) {
             obj.put("title", it.title)
             obj.put("subtitle", it.subtitle)
             obj.put("path", it.customFilePath ?: "")
+            obj.put("writtenText", it.writtenText ?: "")
             arr.put(obj)
         }
         prefs.edit().putString(KEY_CUSTOM_ITEMS, arr.toString()).apply()

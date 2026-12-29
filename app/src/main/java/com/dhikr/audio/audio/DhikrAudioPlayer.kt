@@ -6,11 +6,16 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import com.dhikr.audio.data.DhikrItem
 import java.io.File
+import java.util.Locale
+import kotlin.math.abs
 
 /**
  * Thread-safe audio player supporting both bundled raw Sheikh MP3 clips and
@@ -25,6 +30,7 @@ object DhikrAudioPlayer {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var mediaPlayer: MediaPlayer? = null
+    private var activeTts: TextToSpeech? = null
     private var audioManagerRef: AudioManager? = null
     private var focusRequest: AudioFocusRequest? = null
     private var timeoutRunnable: Runnable? = null
@@ -40,6 +46,7 @@ object DhikrAudioPlayer {
         volume: Float,
         checkEnvironment: Boolean,
         respectSilentMode: Boolean,
+        speed: Float = PlaybackSpeed.DEFAULT_SPEED,
         maxDurationMs: Long = DEFAULT_MAX_DURATION_MS,
         onComplete: () -> Unit = {}
     ) {
@@ -78,11 +85,18 @@ object DhikrAudioPlayer {
             activeCompletion = onComplete
 
             try {
+                val customPath = item.customFilePath
+                val rawRes = item.rawResId
+                val writtenText = item.writtenText
+
+                if (customPath == null && rawRes == null && !writtenText.isNullOrBlank()) {
+                    playWrittenTextLocked(appContext, writtenText, volume, speed, attributes, maxDurationMs)
+                    return
+                }
+
                 val player = MediaPlayer()
                 player.setAudioAttributes(attributes)
 
-                val customPath = item.customFilePath
-                val rawRes = item.rawResId
                 when {
                     customPath != null && File(customPath).exists() -> {
                         player.setDataSource(customPath)
@@ -120,6 +134,15 @@ object DhikrAudioPlayer {
                 player.prepare()
                 mediaPlayer = player
 
+                val clampedSpeed = PlaybackSpeed.clamp(speed)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && abs(clampedSpeed - 1.0f) > 0.01f) {
+                    try {
+                        player.playbackParams = player.playbackParams.setSpeed(clampedSpeed)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Playback speed $clampedSpeed not supported on this device", e)
+                    }
+                }
+
                 val watchdog = Runnable {
                     Log.w(TAG, "Watchdog timeout reached for ${item.id}; releasing player.")
                     finishAndCleanup()
@@ -127,7 +150,9 @@ object DhikrAudioPlayer {
                 timeoutRunnable = watchdog
                 mainHandler.postDelayed(watchdog, maxDurationMs)
 
-                player.start()
+                if (!player.isPlaying) {
+                    player.start()
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to play Dhikr audio ${item.id}", e)
                 finishAndCleanup()
@@ -139,6 +164,7 @@ object DhikrAudioPlayer {
         context: Context,
         filePath: String,
         volume: Float,
+        speed: Float = PlaybackSpeed.DEFAULT_SPEED,
         onComplete: () -> Unit = {}
     ) {
         val tempItem = DhikrItem(
@@ -154,6 +180,7 @@ object DhikrAudioPlayer {
             volume = volume,
             checkEnvironment = false,
             respectSilentMode = false,
+            speed = speed,
             onComplete = onComplete
         )
     }
@@ -186,6 +213,18 @@ object DhikrAudioPlayer {
             }
             mediaPlayer = null
 
+            activeTts?.let { tts ->
+                try {
+                    tts.stop()
+                } catch (_: Exception) {
+                }
+                try {
+                    tts.shutdown()
+                } catch (_: Exception) {
+                }
+            }
+            activeTts = null
+
             abandonAudioFocusLocked()
             currentlyPlayingId = null
             callback = activeCompletion
@@ -195,6 +234,66 @@ object DhikrAudioPlayer {
         if (callback != null) {
             mainHandler.post { callback.invoke() }
         }
+    }
+
+    private fun playWrittenTextLocked(
+        appContext: Context,
+        text: String,
+        volume: Float,
+        speed: Float,
+        attributes: AudioAttributes,
+        maxDurationMs: Long
+    ) {
+        val watchdog = Runnable {
+            Log.w(TAG, "Watchdog timeout reached for written TTS dhikr.")
+            finishAndCleanup()
+        }
+        timeoutRunnable = watchdog
+        mainHandler.postDelayed(watchdog, maxDurationMs)
+
+        val clampedSpeed = PlaybackSpeed.clamp(speed)
+        val clampedVol = volume.coerceIn(0.1f, 1.0f)
+        val utteranceId = "dhikr_tts_${System.currentTimeMillis()}"
+
+        var ttsHolder: TextToSpeech? = null
+        ttsHolder = TextToSpeech(appContext) { status ->
+            val engine = ttsHolder
+            if (status != TextToSpeech.SUCCESS || engine == null) {
+                finishAndCleanup()
+                return@TextToSpeech
+            }
+            try {
+                engine.setAudioAttributes(attributes)
+                val res = engine.setLanguage(Locale("ar"))
+                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    engine.setLanguage(Locale.getDefault())
+                }
+                engine.setSpeechRate(clampedSpeed)
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) {
+                        finishAndCleanup()
+                    }
+
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(id: String?) {
+                        finishAndCleanup()
+                    }
+
+                    override fun onError(id: String?, errorCode: Int) {
+                        finishAndCleanup()
+                    }
+                })
+                val params = Bundle().apply {
+                    putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, clampedVol)
+                }
+                engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
+            } catch (e: Exception) {
+                Log.e(TAG, "Written TTS playback failed", e)
+                finishAndCleanup()
+            }
+        }
+        activeTts = ttsHolder
     }
 
     private fun requestAudioFocusLocked(

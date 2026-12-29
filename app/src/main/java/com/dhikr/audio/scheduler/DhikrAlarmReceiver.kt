@@ -84,6 +84,7 @@ class DhikrAlarmReceiver : BroadcastReceiver() {
             volume = prefs.volume,
             checkEnvironment = !isTest,
             respectSilentMode = prefs.respectSilentMode,
+            speed = prefs.getEffectiveSpeed(item.id),
             maxDurationMs = MAX_PLAYBACK_MS,
             onComplete = {
                 mainHandler.removeCallbacks(pendingGuard)

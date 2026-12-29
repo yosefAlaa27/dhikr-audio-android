@@ -34,9 +34,36 @@
     <string name="setting_silent_title">عدم التشغيل في الوضع الصامت</string>
     <string name="setting_silent_desc">تخطي الصوت عندما يكون الهاتف صامتاً أو على الاهتزاز</string>
     <string name="setting_volume_title">مستوى صوت الذكر</string>
+    <string name="setting_speed_title">سرعة قراءة الأذكار والأدعية</string>
+    <string name="speed_default_option">افتراضي (%1$s)</string>
+    <string name="speed_100">1x</string>
+    <string name="speed_125">1.25x</string>
+    <string name="speed_150">1.5x</string>
+    <string name="speed_175">1.75x</string>
+    <string name="speed_200">2x</string>
+    <string name="dialog_item_speed_title">سرعة تشغيل: %1$s</string>
+    <string name="custom_speed_label">سرعة تشغيل هذا الذكر</string>
+    <string name="toast_speed_updated">تم ضبط السرعة على %1$s</string>
     <string name="setting_mode_title">طريقة اختيار الذكر</string>
     <string name="mode_sequential">بالتتابع</string>
     <string name="mode_random">عشوائي</string>
+
+    <!-- Voice Recognition Card -->
+    <string name="section_voice_title">التعرف على صوت الذكر</string>
+    <string name="voice_desc">تحدث بأي ذكر من الأذكار أو الأدعية المضافة وسيتعرف عليه التطبيق ويعدّه تلقائياً</string>
+    <string name="btn_voice_start">بدء الاستماع للأذكار</string>
+    <string name="btn_voice_stop">إيقاف الاستماع</string>
+    <string name="voice_status_idle">اضغط "بدء الاستماع" وقل أي ذكر مثل: أستغفر الله، سبحان الله، الله أكبر…</string>
+    <string name="voice_status_listening">جاري الاستماع الآن… تفضل بذكر الله</string>
+    <string name="voice_heard_prefix">المسموع: %1$s</string>
+    <string name="voice_matched_prefix">تم التعرف على: %1$s (+%2$d)</string>
+    <string name="voice_total_badge">%1$d ذكر</string>
+    <string name="voice_sync_floating_title">ربط بالعداد العائم (9999)</string>
+    <string name="voice_sync_floating_desc">زيادة العداد العائم تلقائياً عند نطق أي ذكر</string>
+    <string name="voice_reset_btn">تصفير</string>
+    <string name="voice_reset_toast">تم تصفير عداد التعرف الصوتي</string>
+    <string name="voice_item_spoken_suffix"> • نُطق %1$d</string>
+    <string name="toast_voice_mic_required">يرجى السماح بإذن الميكروفون لتفعيل التعرف على صوت الذكر</string>
 
     <!-- Floating Transparent Mini Tasbih Counter -->
     <string name="section_floating_title">السبحة العائمة الشفافة</string>
@@ -58,8 +85,11 @@
     <string name="section_adhkar_title">الأذكار الصوتية</string>
     <string name="adhkar_selected_count">%1$d مفعّل</string>
     <string name="btn_select_all">تحديد الكل</string>
-    <string name="btn_import_audio">استيراد صوت</string>
-    <string name="btn_record_dhikr">تسجيل بصوتك</string>
+    <string name="btn_import_audio">استيراد</string>
+    <string name="btn_record_dhikr">تسجيل</string>
+    <string name="btn_add_written">كتابة دعاء</string>
+    <string name="dialog_written_title">إضافة ذكر أو دعاء مكتوب</string>
+    <string name="dialog_written_hint">اكتب الذكر أو الدعاء الذي تريد قراءته والتعرف عليه</string>
     <string name="toast_keep_one_dhikr">يجب اختيار ذكر واحد على الأقل</string>
     <string name="cd_play_preview">تشغيل معاينة الصوت</string>
     <string name="cd_stop_preview">إيقاف المعاينة</string>

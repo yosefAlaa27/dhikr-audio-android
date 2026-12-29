@@ -9,9 +9,10 @@ data class DhikrItem(
     val subtitle: String,
     @RawRes val rawResId: Int? = null,
     val customFilePath: String? = null,
+    val writtenText: String? = null,
     val defaultSelected: Boolean = false
 ) {
-    val isCustom: Boolean get() = customFilePath != null
+    val isCustom: Boolean get() = customFilePath != null || !writtenText.isNullOrBlank()
 }
 
 object DhikrCatalog {
