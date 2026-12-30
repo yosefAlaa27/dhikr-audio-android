@@ -10,7 +10,7 @@ on:
 jobs:
   build:
     name: Test & Build Release APK
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
 
     steps:
       - name: Checkout repository
@@ -25,14 +25,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Ensure gradlew is executable
-        run: chmod +x gradlew
-
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: .\gradlew.bat testDebugUnitTest --stacktrace
 
       - name: Build Release APK
-        run: ./gradlew assembleRelease --stacktrace
+        run: .\gradlew.bat assembleRelease --stacktrace
 
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
