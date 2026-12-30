@@ -1,39 +1,119 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ذِكر صوتي</string>
-    <string name="app_subtitle">30 ذكراً بصوت الشيخ حمد الدريهم + عداد صوتي عائم</string>
+    <string name="app_subtitle">مواقيت الصلاة • أذكار صوتية • سبحة ذكية</string>
 
-    <string name="master_toggle_title">تفعيل الذكر الصوتي</string>
-    <string name="status_disabled">التذكير الصوتي متوقف حالياً</string>
-    <string name="status_enabled_next">الذكر القادم الساعة %1$s • %2$s</string>
+    <!-- Bottom Navigation Tabs -->
+    <string name="tab_prayer">الصلاة</string>
+    <string name="tab_adhkar">الأذكار</string>
+    <string name="tab_tasbih">السبحة</string>
+    <string name="tab_settings">الإعدادات</string>
+
+    <!-- Prayer & Qibla Tab -->
+    <string name="prayer_next_label">الصلاة القادمة</string>
+    <string name="prayer_remaining_prefix">المتبقي %1$s</string>
+    <string name="prayer_today_title">مواقيت الصلاة اليوم</string>
+    <string name="prayer_offsets_btn">ضبط الدقائق</string>
+    <string name="prayer_nawafil_title">مواقيت النوافل</string>
+    <string name="nawafil_duha_label">صلاة الضحى</string>
+    <string name="nawafil_midnight_label">منتصف الليل الشرعي</string>
+    <string name="nawafil_last_third_label">الثلث الأخير من الليل (قيام الليل)</string>
+    <string name="qibla_card_title">بوصلة القبلة الدقيقة (GPS)</string>
+    <string name="qibla_card_desc">اتجاه الكعبة المشرفة %1$d° • المسافة %2$d كم</string>
+    <string name="qibla_open_btn">فتح البوصلة</string>
+    <string name="qibla_aligned_status">أنت مواجه للقبلة تماماً ✓</string>
+    <string name="qibla_turn_status">وجّه هاتفك بشكل أفقي نحو سهم الكعبة الذهبي</string>
+    <string name="qibla_no_sensor">هذا الجهاز لا يدعم مستشعر البوصلة المغناطيسية، الزاوية المحسوبة من الشمال: %1$d°</string>
+    <string name="gps_updating">جاري تحديد موقعك عبر GPS…</string>
+    <string name="gps_updated">تم تحديث الموقع بنجاح</string>
+    <string name="gps_permission_denied">لم يُمنح إذن الموقع — يمكنك التحديث لاحقاً أو ضبط الفروق يدوياً</string>
+    <string name="gps_failed">تعذر قراءة موقع GPS حالياً، تأكد من تفعيل الموقع</string>
+    <string name="btn_refresh_gps">تحديث GPS</string>
+    <string name="dialog_offsets_title">تعديل مواقيت الأذان يدوياً (دقيقة)</string>
+    <string name="dialog_offsets_hint">عدّل أي صلاة من -30 إلى +30 دقيقة لتطابق مسجدك تماماً</string>
+    <string name="btn_reset_offsets">إعادة للصفْر</string>
+    <string name="prayer_alert_test_btn">تجربة صوت الأذان</string>
+
+    <!-- Adhkar Tab (Categorized Boxes) -->
+    <string name="adhkar_boxes_title">صناديق الأذكار الصحيحة</string>
+    <string name="adhkar_boxes_subtitle">مبنية على حصن المسلم والصحيحين (البخاري ومسلم)</string>
+    <string name="box_morning_title">أذكار الصباح</string>
+    <string name="box_morning_count">12 ذكراً صحيحاً</string>
+    <string name="box_evening_title">أذكار المساء</string>
+    <string name="box_evening_count">11 ذكراً صحيحاً</string>
+    <string name="box_audio_title">الأذكار الصوتية التلقائية</string>
+    <string name="box_audio_count">%1$d مفعّل من %2$d</string>
+    <string name="box_after_prayer_title">أذكار بعد الصلاة</string>
+    <string name="box_after_prayer_count">7 أذكار ثابتة</string>
+    <string name="box_sleep_title">أذكار النوم</string>
+    <string name="box_sleep_count">4 أذكار صحيحة</string>
+    <string name="box_duas_title">أدعية قرآنية ونبوية</string>
+    <string name="box_duas_count">9 أدعية جامعة</string>
+    <string name="btn_close_box">إغلاق</string>
+    <string name="hisn_done_label">تم ✓</string>
+    <string name="hisn_reset_all">إعادة العد</string>
+
+    <!-- Master Audio Reminder -->
+    <string name="master_toggle_title">التذكير الصوتي التلقائي</string>
+    <string name="status_disabled">متوقف حالياً</string>
+    <string name="status_enabled_next">القادم %1$s • %2$s</string>
     <string name="status_enabled_ready">مفعّل • %1$s</string>
-    <string name="btn_test_now">تجربة الصوت الآن</string>
-    <string name="toast_test_played">تم تشغيل الذكر الصوتي</string>
+    <string name="btn_test_now">تجربة</string>
+    <string name="toast_test_played">تم تشغيل الذكر</string>
     <string name="toast_enabled">تم تفعيل الذكر الصوتي (%1$s)</string>
     <string name="toast_disabled">تم إيقاف الذكر الصوتي</string>
 
+    <!-- In-App Interactive Tasbih Tab -->
+    <string name="tasbih_inapp_title">السبحة الإلكترونية</string>
+    <string name="tasbih_tap_hint">اضغط على الدائرة للتسبيح</string>
+    <string name="tasbih_edit_btn">تعديل العدد</string>
+    <string name="tasbih_target_label">الهدف: %1$d</string>
+    <string name="dialog_edit_tasbih_title">تعديل عدد السبحة أو الهدف</string>
+    <string name="hint_tasbih_count">العدد الحالي (0 – 9999)</string>
+    <string name="hint_tasbih_target">الهدف للدورة (مثلاً 33 أو 100)</string>
+    <string name="tasbih_cycle_done">ما شاء الله! أتممت دورة %1$d تسبيحة</string>
+
+    <!-- Settings Tab Groups -->
+    <string name="settings_group_dhikr">التذكير الصوتي بالأذكار</string>
+    <string name="settings_group_prayer">مواقيت الصلاة والأذان والقبلة</string>
+    <string name="settings_group_floating">السبحة العائمة والصوت</string>
+    <string name="settings_group_system">الأذونات وضمان العمل في الخلفية</string>
+
+    <string name="setting_interval_row">التكرار (كل قد إيه؟)</string>
+    <string name="setting_speed_row">سرعة قراءة الأذكار والأدعية</string>
+    <string name="setting_mode_row">ترتيب تشغيل الأذكار</string>
+    <string name="setting_location_row">الموقع الحالي (GPS)</string>
+    <string name="setting_method_row">طريقة حساب المواقيت</string>
+    <string name="setting_madhab_row">مذهب صلاة العصر</string>
+    <string name="setting_clock_row">نظام الساعة (أرقام إنجليزية)</string>
+    <string name="clock_12h">12 ساعة (AM / PM)</string>
+    <string name="clock_24h">24 ساعة</string>
+    <string name="setting_prayer_alerts_title">تفعيل صوت تنبيه الصلاة</string>
+    <string name="setting_prayer_alerts_desc">إصدار صوت تلقائي عند دخول وقت كل صلاة</string>
+    <string name="setting_prayer_sound_row">صوت وقت الأذان</string>
+    <string name="setting_prayer_notif_title">إظهار إشعار مع الأذان</string>
+    <string name="setting_prayer_notif_off">سيصدر الصوت فقط بدون إظهار إشعار</string>
+    <string name="setting_prayer_notif_on">سيظهر إشعار صامت مع صوت وقت الصلاة</string>
+    <string name="setting_prayer_offsets_row">تعديل دقائق الأذان يدوياً</string>
+    <string name="setting_qibla_row">بوصلة القبلة الدقيقة (GPS)</string>
+    <string name="offsets_none">بدون تعديل (توقيت GPS مباشر)</string>
+    <string name="offsets_active">معدّل يدوياً لبعض الصلوات</string>
+
+    <!-- Interval Dialog -->
     <string name="section_interval_title">التكرار (كل قد إيه؟)</string>
-    <string name="chip_1m">1 د</string>
-    <string name="chip_5m">5 د</string>
-    <string name="chip_10m">10 د</string>
-    <string name="chip_15m">15 د</string>
-    <string name="chip_30m">30 د</string>
-    <string name="chip_60m">1 س</string>
-    <string name="chip_120m">2 س</string>
-    <string name="chip_custom">مخصص</string>
     <string name="dialog_custom_title">تحديد وقت مخصص</string>
     <string name="dialog_custom_hint">عدد الدقائق (من 1 إلى 1440)</string>
     <string name="dialog_save">حفظ</string>
     <string name="dialog_cancel">إلغاء</string>
     <string name="error_invalid_minutes">أدخل رقماً صحيحاً بين 1 و 1440 دقيقة</string>
 
-    <string name="section_settings_title">الإعدادات</string>
-    <string name="setting_notification_title">إظهار إشعار مع الصوت</string>
+    <!-- Audio & Notification Settings -->
+    <string name="setting_notification_title">إظهار إشعار مع صوت الذكر</string>
     <string name="setting_notification_off_desc">سيصدر صوت الذكر فقط بدون إشعار</string>
     <string name="setting_notification_on_desc">سيظهر إشعار صامت بنص الذكر مع الصوت</string>
     <string name="setting_silent_title">عدم التشغيل في الوضع الصامت</string>
     <string name="setting_silent_desc">تخطي الصوت عندما يكون الهاتف صامتاً أو على الاهتزاز</string>
-    <string name="setting_volume_title">مستوى صوت الذكر</string>
+    <string name="setting_volume_title">مستوى الصوت</string>
     <string name="setting_speed_title">سرعة قراءة الأذكار والأدعية</string>
     <string name="speed_default_option">افتراضي (%1$s)</string>
     <string name="speed_100">1x</string>
@@ -44,11 +124,10 @@
     <string name="dialog_item_speed_title">سرعة تشغيل: %1$s</string>
     <string name="custom_speed_label">سرعة تشغيل هذا الذكر</string>
     <string name="toast_speed_updated">تم ضبط السرعة على %1$s</string>
-    <string name="setting_mode_title">طريقة اختيار الذكر</string>
     <string name="mode_sequential">بالتتابع</string>
     <string name="mode_random">عشوائي</string>
 
-    <!-- Voice Recognition Card -->
+    <!-- Voice Recognition -->
     <string name="section_voice_title">التعرف على صوت الذكر (في الخلفية)</string>
     <string name="voice_desc">تحدث بأي ذكر حتى خارج التطبيق وسيتعرف عليه ويزيد العداد العائم تلقائياً</string>
     <string name="btn_voice_start">بدء الاستماع للأذكار</string>
@@ -71,24 +150,23 @@
     <string name="voice_notif_desc">الإجمالي: %1$d • أي ذكر تنطقه يزيد العداد العائم تلقائياً</string>
     <string name="voice_bg_start_failed">تعذر تشغيل الاستماع في الخلفية، يرجى التحقق من إذن الميكروفون</string>
 
-    <!-- Floating Transparent Mini Tasbih Counter -->
+    <!-- Floating Counter -->
     <string name="section_floating_title">السبحة العائمة الشفافة</string>
     <string name="floating_toggle_title">إظهار العداد العائم فوق التطبيقات</string>
     <string name="floating_toggle_desc">دائرة صغيرة وشفافة للعد (0–9999) تلتصق بحافة الشاشة</string>
-    <string name="floating_count_label">العدد الحالي</string>
     <string name="floating_reset_btn">تصفير</string>
     <string name="floating_diameter_title">قطر الدائرة العائمة</string>
     <string name="floating_opacity_title">درجة الوضوح (الشفافية)</string>
-    <string name="floating_tip">اضغط على الدائرة للعد حتى 9999 • اسحبها لحافة الشاشة لتلتصق وتصغر كمربع صغير، واضغط عليه لتظهر مرة أخرى</string>
+    <string name="floating_tip">اضغط للعد حتى 9999 • اسحبها لحافة الشاشة لتلتصق وتصغر، واضغط عليها لتعود</string>
     <string name="floating_permission_toast">فعّل إذن الظهور فوق التطبيقات الأخرى ثم ارجع للتطبيق</string>
-    <string name="floating_count_reset_toast">تم تصفير العداد</string>
+    <string name="floating_count_reset_toast">تم تصفير العداد العائم</string>
     <string name="floating_channel_name">السبحة العائمة</string>
     <string name="floating_notif_title">السبحة العائمة تعمل</string>
     <string name="floating_notif_desc">اضغط لفتح التطبيق أو إخفاء العداد العائم</string>
     <string name="floating_notif_hide">إخفاء</string>
 
-    <!-- Adhkar List & Custom Audio -->
-    <string name="section_adhkar_title">الأذكار الصوتية</string>
+    <!-- Adhkar Audio Manager & Custom -->
+    <string name="section_adhkar_title">الأذكار الصوتية (30 صوت شيخ)</string>
     <string name="adhkar_selected_count">%1$d مفعّل</string>
     <string name="btn_select_all">تحديد الكل</string>
     <string name="btn_import_audio">استيراد</string>
@@ -100,15 +178,12 @@
     <string name="cd_play_preview">تشغيل معاينة الصوت</string>
     <string name="cd_stop_preview">إيقاف المعاينة</string>
     <string name="cd_delete_custom">حذف الذكر المخصص</string>
-
-    <!-- Custom Audio Dialogs -->
     <string name="dialog_import_title">تسمية الذكر المضاف</string>
     <string name="dialog_dhikr_name_hint">اكتب اسم الذكر (مثلاً: أستغفر الله)</string>
     <string name="error_empty_name">يرجى كتابة اسم الذكر</string>
-    <string name="toast_custom_added">تمت إضافة الذكر الصوتي وتفعيله</string>
+    <string name="toast_custom_added">تمت إضافة الذكر وتفعيله</string>
     <string name="toast_custom_import_failed">تعذر قراءة الملف الصوتي المختار</string>
     <string name="toast_custom_deleted">تم حذف الذكر المخصص</string>
-
     <string name="dialog_record_title">تسجيل ذكر بصوتك</string>
     <string name="record_status_ready">اضغط "بدء التسجيل" ثم اقرأ الذكر بوضوح (حتى 20 ثانية)</string>
     <string name="record_status_recording">جاري التسجيل… %1$02d ثانية</string>
@@ -120,13 +195,11 @@
     <string name="toast_record_too_short">التسجيل قصير جداً، حاول مرة أخرى</string>
     <string name="toast_record_failed">تعذر بدء التسجيل على هذا الجهاز</string>
 
-    <string name="reliability_title">ضمان عمل الصوت في الخلفية</string>
-    <string name="reliability_desc">لضمان صدور صوت الذكر بدقة حتى عند إغلاق الشاشة على جميع إصدارات الأندرويد:</string>
+    <!-- System Reliability & Notifications -->
     <string name="btn_grant_exact_alarm">تفعيل التوقيت الدقيق</string>
     <string name="btn_ignore_battery">استثناء من توفير البطارية</string>
-
-    <string name="notification_channel_name">تنبيهات الذكر المرئية</string>
-    <string name="notification_channel_desc">إشعار صامت يعرض نص الذكر عند تفعيل خيار الإشعارات</string>
+    <string name="system_ready_ok">التطبيق مضبوط للعمل بثبات في الخلفية ✓</string>
+    <string name="notification_channel_name">تنبيهات الذكر والصلاة المرئية</string>
+    <string name="notification_channel_desc">إشعار صامت يعرض نص الذكر أو وقت الصلاة عند تفعيل الإشعارات</string>
     <string name="toast_notification_permission_denied">يرجى السماح بالإشعارات من إعدادات الجهاز لإظهار الإشعار</string>
-    <string name="footer_offline_note">30 صوتاً بشرياً حقيقياً من حصن المسلم بصوت الشيخ حمد الدريهم + عداد صوتي عائم يعمل خارج التطبيق</string>
 </resources>

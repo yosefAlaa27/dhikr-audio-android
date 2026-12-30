@@ -26,6 +26,10 @@
     <!-- Optional: only requested if the user records a custom Dhikr or uses Voice Recognition -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- Optional: GPS location for accurate Prayer Times and Qibla direction -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
     <!-- Required on Android 11+ (API 30+) for SpeechRecognizer and TextToSpeech queries -->
     <queries>
         <intent>
@@ -70,6 +74,10 @@
 
         <receiver
             android:name=".scheduler.DhikrAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".prayer.PrayerAlarmReceiver"
             android:exported="false" />
 
         <receiver

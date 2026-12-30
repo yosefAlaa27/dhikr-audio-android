@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.dhikr.audio.data.DhikrPrefs
+import com.dhikr.audio.prayer.PrayerAlarmScheduler
 
 /**
  * Automatically restores the scheduled spoken Dhikr after device reboot,
@@ -29,6 +30,7 @@ class BootReceiver : BroadcastReceiver() {
             Log.d(TAG, "Rescheduling Dhikr after system broadcast: $action")
             DhikrScheduler.scheduleNext(appContext)
         }
+        PrayerAlarmScheduler.scheduleNextPrayer(appContext)
     }
 
     companion object {

@@ -1,16 +1,24 @@
 package com.dhikr.audio
 
 import com.dhikr.audio.audio.PlaybackSpeed
+import com.dhikr.audio.data.AdhkarCategory
 import com.dhikr.audio.data.DhikrItem
 import com.dhikr.audio.data.DhikrSelector
+import com.dhikr.audio.data.HisnAdhkarData
 import com.dhikr.audio.data.SelectionMode
 import com.dhikr.audio.overlay.FloatingTasbihMath
+import com.dhikr.audio.prayer.AsrMadhab
+import com.dhikr.audio.prayer.CalculationMethod
+import com.dhikr.audio.prayer.HijriDateHelper
+import com.dhikr.audio.prayer.PrayerTimesCalculator
+import com.dhikr.audio.prayer.PrayerType
 import com.dhikr.audio.voice.DhikrVoiceMatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Locale
+import java.util.TimeZone
 
 class DhikrSelectorTest {
 
@@ -231,5 +239,78 @@ class DhikrSelectorTest {
         val sayyid = DhikrVoiceMatcher.matchText("اللهم أنت ربي لا إله إلا أنت خلقتني وأنا عبدك", sampleItems)
         assertEquals(1, sayyid.size)
         assertEquals("sayyid_istighfar", sayyid[0].dhikrId)
+    }
+
+    @Test
+    fun prayerCalculator_cairoTimesNawafilOffsetsAndClockFormatting() {
+        val tz = TimeZone.getTimeZone("GMT+02:00")
+        val base = PrayerTimesCalculator.calculateDay(
+            year = 2026,
+            month1Based = 12,
+            dayOfMonth = 30,
+            latitude = 30.0444,
+            longitude = 31.2357,
+            timeZone = tz,
+            method = CalculationMethod.EGYPT,
+            madhab = AsrMadhab.STANDARD
+        )
+
+        // Verify exact chronological order across Obligatory + Sunrise + Nawafil
+        assertTrue(base.fajrMillis < base.sunriseMillis)
+        assertTrue(base.sunriseMillis < base.duhaStartMillis)
+        assertTrue(base.duhaStartMillis < base.duhaEndMillis)
+        assertTrue(base.duhaEndMillis < base.dhuhrMillis)
+        assertTrue(base.dhuhrMillis < base.asrMillis)
+        assertTrue(base.asrMillis < base.maghribMillis)
+        assertTrue(base.maghribMillis < base.ishaMillis)
+        assertTrue(base.ishaMillis < base.midnightMillis)
+        assertTrue(base.midnightMillis < base.lastThirdStartMillis)
+
+        // Verify manual minute offset shifts Dhuhr by exactly +5 minutes (300,000 ms)
+        val shifted = PrayerTimesCalculator.calculateDay(
+            year = 2026,
+            month1Based = 12,
+            dayOfMonth = 30,
+            latitude = 30.0444,
+            longitude = 31.2357,
+            timeZone = tz,
+            method = CalculationMethod.EGYPT,
+            madhab = AsrMadhab.STANDARD,
+            offsetsMinutes = mapOf(PrayerType.DHUHR to 5)
+        )
+        assertEquals(5 * 60_000L, shifted.dhuhrMillis - base.dhuhrMillis)
+
+        // Verify English 12h & 24h formatting even under Arabic locale
+        val prev = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale("ar", "EG"))
+            val f12 = PrayerTimesCalculator.formatTimeEnglish(base.dhuhrMillis, use24Hour = false, timeZone = tz)
+            val f24 = PrayerTimesCalculator.formatTimeEnglish(base.dhuhrMillis, use24Hour = true, timeZone = tz)
+            assertTrue("Expected AM/PM English digits, got $f12", f12.matches(Regex("\\d{2}:\\d{2} (AM|PM)")))
+            assertTrue("Expected 24h English digits, got $f24", f24.matches(Regex("\\d{2}:\\d{2}")))
+        } finally {
+            Locale.setDefault(prev)
+        }
+    }
+
+    @Test
+    fun qiblaCalculator_andHijriAndHisnCatalog() {
+        val cairo = PrayerTimesCalculator.calculateQibla(30.0444, 31.2357)
+        assertTrue("Cairo Qibla should be ~136 deg, got ${cairo.bearingDegrees}", cairo.bearingDegrees in 134.0..138.0)
+        assertTrue("Cairo distance should be ~1280 km, got ${cairo.distanceKm}", cairo.distanceKm in 1250.0..1320.0)
+
+        val london = PrayerTimesCalculator.calculateQibla(51.5074, -0.1278)
+        assertTrue("London Qibla should be ~119 deg, got ${london.bearingDegrees}", london.bearingDegrees in 117.0..121.0)
+
+        val (hy, hm, hd) = HijriDateHelper.gregorianToHijri(2026, 12, 30)
+        assertTrue(hy in 1447..1449)
+        assertTrue(hm in 1..12)
+        assertTrue(hd in 1..30)
+
+        for (cat in AdhkarCategory.entries) {
+            val items = HisnAdhkarData.byCategory(cat)
+            assertTrue("Category $cat must not be empty", items.isNotEmpty())
+            assertTrue(items.all { it.text.isNotBlank() && it.source.isNotBlank() && it.repeatCount >= 1 })
+        }
     }
 }

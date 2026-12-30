@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:layoutDirection="rtl"
+    android:orientation="vertical"
+    android:paddingHorizontal="20dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="22dp">
+
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:background="@color/card_stroke" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="@string/qibla_card_title"
+        android:textColor="@color/text_primary"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tvQiblaDialogMeta"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="@color/text_secondary"
+        android:textSize="13sp"
+        tools:text="زاوية القبلة: 136° • المسافة: 1284 كم" />
+
+    <com.dhikr.audio.ui.views.QiblaCompassView
+        android:id="@+id/qiblaCompassView"
+        android:layout_width="250dp"
+        android:layout_height="250dp"
+        android:layout_marginTop="14dp" />
+
+    <TextView
+        android:id="@+id/tvQiblaAlignStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_interval_badge"
+        android:gravity="center"
+        android:padding="10dp"
+        android:text="@string/qibla_turn_status"
+        android:textColor="@color/brand_on_primary_container"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnQiblaRefreshGps"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="wrap_content"
+        android:layout_height="40dp"
+        android:layout_marginTop="12dp"
+        android:text="@string/btn_refresh_gps"
+        android:textSize="12sp"
+        app:cornerRadius="12dp"
+        app:icon="@drawable/ic_location"
+        app:iconSize="16dp" />
+</LinearLayout>
